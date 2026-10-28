@@ -1,0 +1,21 @@
+extends Control
+
+signal buy_tower_requested
+signal send_troop_requested
+
+func _on_buy_tower_button_pressed() -> void:
+	buy_tower_requested.emit()
+	print("Buy tower requested")
+
+
+func _on_send_troop_button_pressed() -> void:
+	send_troop_requested.emit()
+	print("Send troop requested")
+	
+func update_money(amount: int) -> void:
+	$MoneyLabel.text = "$" + str(amount)
+
+func update_enemy_base_health(current_health: int, max_health: int) -> void:
+	$EnemyBaseHealthBar.max_value = max_health
+	$EnemyBaseHealthBar.value = current_health
+	

@@ -1,0 +1,60 @@
+[gd_scene format=3 uid="uid://bu5ndgc62by8o"]
+
+[ext_resource type="Script" uid="uid://coy10o25w0iyw" path="res://scenes/ui/hud.gd" id="1_0mwgc"]
+
+[node name="HUD" type="Control" unique_id=1440360327]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_0mwgc")
+
+[node name="MoneyLabel" type="Label" parent="." unique_id=359220645]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 97.0
+offset_bottom = 69.0
+theme_override_font_sizes/font_size = 32
+text = "$100"
+
+[node name="EnemyBaseHealthBar" type="ProgressBar" parent="." unique_id=758533223]
+layout_mode = 0
+offset_left = 376.0
+offset_top = 64.0
+offset_right = 776.0
+offset_bottom = 96.0
+value = 100.0
+
+[node name="EnemyBaseLabel" type="Label" parent="." unique_id=1758188679]
+layout_mode = 0
+offset_left = 376.0
+offset_top = 24.0
+offset_right = 776.0
+offset_bottom = 58.0
+theme_override_font_sizes/font_size = 24
+text = "Enemy Base"
+horizontal_alignment = 1
+
+[node name="BuyTowerButton" type="Button" parent="." unique_id=1164697906]
+layout_mode = 0
+offset_left = 316.0
+offset_top = 552.0
+offset_right = 556.0
+offset_bottom = 616.0
+theme_override_font_sizes/font_size = 24
+text = "Buy Tower - $50"
+
+[node name="SendTroopButton" type="Button" parent="." unique_id=730679947]
+layout_mode = 0
+offset_left = 596.0
+offset_top = 552.0
+offset_right = 836.0
+offset_bottom = 616.0
+theme_override_font_sizes/font_size = 24
+text = "Send Troop - $10"
+
+[connection signal="pressed" from="BuyTowerButton" to="." method="_on_buy_tower_button_pressed"]
+[connection signal="pressed" from="SendTroopButton" to="." method="_on_send_troop_button_pressed"]
