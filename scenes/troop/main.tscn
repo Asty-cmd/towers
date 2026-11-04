@@ -1,0 +1,35 @@
+[gd_scene format=3 uid="uid://b343o787osoqu"]
+
+[ext_resource type="Script" uid="uid://bbwcbp5nkamwc" path="res://scenes/troop/troop.gd" id="1_cbpws"]
+[ext_resource type="PackedScene" uid="uid://bu5ndgc62by8o" path="res://scenes/ui/hud.tscn" id="2_3lgeb"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_5s7t1"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_cbpws"]
+size = Vector3(2, 8, 1)
+
+[node name="Node3D" type="Node3D" unique_id=2127717390]
+transform = Transform3D(1.0000001, 0, 0, 0, 1, 0, 0, 0, 1.0000001, 0, 0, 0)
+
+[node name="Troop" type="CharacterBody3D" parent="." unique_id=44888930]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.999999, 0, 0)
+script = ExtResource("1_cbpws")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Troop" unique_id=572908432]
+mesh = SubResource("BoxMesh_5s7t1")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1587103620]
+
+[node name="HUD" parent="CanvasLayer" unique_id=1440360327 instance=ExtResource("2_3lgeb")]
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=546528599]
+transform = Transform3D(0.9999999, 0, 0, 0, 0.4999999, 0.8660255, 0, -0.8660253, 0.49999988, 0, 15.171785, 8.794412)
+current = true
+
+[node name="MockBase" type="MeshInstance3D" parent="." unique_id=101917199]
+transform = Transform3D(5, 0, 0, 0, 1, 0, 0, 0, 16.25, -21.499998, 3.5, 0)
+mesh = SubResource("BoxMesh_cbpws")
+
+[node name="MockBase2" type="MeshInstance3D" parent="." unique_id=251847170]
+transform = Transform3D(5, 0, 0, 0, 1, 0, 0, 0, 16.25, 21.499998, 3.5, 0)
+mesh = SubResource("BoxMesh_cbpws")
