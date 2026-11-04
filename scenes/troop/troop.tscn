@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://d1pg77lgexnsr"]
+
+[ext_resource type="Script" uid="uid://bbwcbp5nkamwc" path="res://scenes/troop/troop.gd" id="1_44abo"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_5s7t1"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_5s7t1"]
+
+[node name="Troop" type="CharacterBody3D" unique_id=721057398]
+script = ExtResource("1_44abo")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1039938196]
+mesh = SubResource("BoxMesh_5s7t1")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=141161273]
+shape = SubResource("BoxShape3D_5s7t1")
