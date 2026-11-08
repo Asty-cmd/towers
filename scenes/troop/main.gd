@@ -6,6 +6,11 @@ const TROOP_SCENE = preload("res://scenes/troop/troop.tscn")
 const TOWER_COST: int = 50
 const TROOP_COST: int = 10
 const TOWER_HEIGHT: float = 3.0
+const GRID_SIZE: float = 2.0
+const MIN_X: float = -14.0
+const MAX_X: float = 14.0
+const MIN_Z: float = -6.0
+const MAX_Z: float = 6.0
 
 var player_money: int = 100
 
@@ -123,10 +128,17 @@ func _process(_delta: float) -> void:
 	if hit != null:
 		valid_placement = true
 
+		# Snap mouse position to grid
+		var snapped_x = round(hit.x / GRID_SIZE) * GRID_SIZE
+		var snapped_z = round(hit.z / GRID_SIZE) * GRID_SIZE
+		
+		snapped_x = clampf(snapped_x, MIN_X, MAX_X)
+		snapped_z = clampf(snapped_z, MIN_Z, MAX_Z)
+
 		tower_preview.global_position = Vector3(
-			hit.x,
+			snapped_x,
 			TOWER_HEIGHT / 2.0,
-			hit.z
+			snapped_z
 		)
 	else:
 		valid_placement = false
@@ -157,6 +169,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			player_money -= TOWER_COST
 			hud.update_money(player_money)
 
+			print(tower_preview.global_position)
 			print("Tower placed! Money remaining: $", player_money)
 
 			# Finish placement
