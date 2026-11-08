@@ -2,6 +2,7 @@
 extends Node3D
 
 const TROOP_SCENE = preload("res://scenes/troop/troop.tscn")
+const TOWER_SCENE = preload("res://scenes/tower/tower.tscn")
 
 const TOWER_COST: int = 50
 const TROOP_COST: int = 10
@@ -223,21 +224,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			# Register occupied cell
 			occupied_cells[cell] = true
 
-			# Turn the preview into a permanent tower
-			var final_material = StandardMaterial3D.new()
-			final_material.albedo_color = Color(0.0, 0.0, 0.0, 1.0)
+			# Create permanent tower from tower scene
+			var new_tower = TOWER_SCENE.instantiate() as Node3D
+			add_child(new_tower)
+			new_tower.global_position = tower_preview.global_position
 
-			tower_preview.material_override = final_material
+			# Remove the temporary preview
+			tower_preview.queue_free()
 
 			# Spend money
 			player_money -= TOWER_COST
 			hud.update_money(player_money)
 
 			print("Occupied cell: ", cell)
-			print(tower_preview.global_position)
+			print(new_tower.global_position)
 			print("Tower placed! Money remaining: $", player_money)
 
-			# The old preview is now a permanent tower
+			# Clear the old preview reference
 			tower_preview = null
 			valid_placement = false
 
