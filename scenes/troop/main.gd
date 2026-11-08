@@ -7,16 +7,23 @@ const TOWER_COST: int = 50
 const TROOP_COST: int = 10
 const TOWER_HEIGHT: float = 3.0
 const GRID_SIZE: float = 2.0
+
 const MIN_X: float = -14.0
 const MAX_X: float = 14.0
 const MIN_Z: float = -6.0
 const MAX_Z: float = 6.0
+
+const TOWER_WIDTH: float = 1.0
+const TOWER_DEPTH: float = 1.0
 
 var player_money: int = 100
 
 var placing_tower: bool = false
 var tower_preview: MeshInstance3D = null
 var valid_placement: bool = false
+
+# Stores occupied grid cells
+var occupied_cells: Dictionary = {}
 
 @onready var hud = $CanvasLayer/HUD
 @onready var enemy_health_bar = $CanvasLayer/HUD/EnemyBaseHealthBar
@@ -32,8 +39,6 @@ func _ready() -> void:
 	hud.buy_tower_requested.connect(_on_buy_tower_requested)
 	hud.cancel_tower_requested.connect(_on_cancel_tower_requested)
 
-	# Allow clicks through empty HUD space.
-	# Child buttons remain interactive.
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	hud.update_money(player_money)
@@ -70,6 +75,22 @@ func _on_troop_reached_base() -> void:
 
 
 # -------------------------
+# GRID OCCUPANCY
+# -------------------------
+
+func get_grid_cell(position: Vector3) -> Vector2i:
+	var cell_x = roundi(position.x / GRID_SIZE)
+	var cell_z = roundi(position.z / GRID_SIZE)
+
+	return Vector2i(cell_x, cell_z)
+
+
+func is_cell_occupied(position: Vector3) -> bool:
+	var cell = get_grid_cell(position)
+	return occupied_cells.has(cell)
+
+
+# -------------------------
 # TOWER PURCHASING
 # -------------------------
 
@@ -84,18 +105,17 @@ func _on_buy_tower_requested() -> void:
 	placing_tower = true
 	valid_placement = false
 
-	# Hide normal buttons and show Cancel
 	hud.set_action_buttons_visible(false)
 
 	# Create tower preview
 	tower_preview = MeshInstance3D.new()
 
 	var mesh = BoxMesh.new()
-	mesh.size = Vector3(1.0, TOWER_HEIGHT, 1.0)
+	mesh.size = Vector3(TOWER_WIDTH, TOWER_HEIGHT, TOWER_DEPTH)
 
 	tower_preview.mesh = mesh
 
-	# Transparent red preview
+	# Transparent preview material
 	var preview_material = StandardMaterial3D.new()
 	preview_material.albedo_color = Color(1.0, 0.0, 0.0, 0.45)
 	preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -126,20 +146,38 @@ func _process(_delta: float) -> void:
 	var hit = ground_plane.intersects_ray(ray_origin, ray_direction)
 
 	if hit != null:
-		valid_placement = true
 
 		# Snap mouse position to grid
 		var snapped_x = round(hit.x / GRID_SIZE) * GRID_SIZE
 		var snapped_z = round(hit.z / GRID_SIZE) * GRID_SIZE
-		
+
+		# Clamp to battlefield boundaries
+		var half_width = TOWER_WIDTH / 2.0
+		var half_depth = TOWER_DEPTH / 2.0
+
 		snapped_x = clampf(snapped_x, MIN_X, MAX_X)
+
 		snapped_z = clampf(snapped_z, MIN_Z, MAX_Z)
 
-		tower_preview.global_position = Vector3(
+		var snapped_position = Vector3(
 			snapped_x,
 			TOWER_HEIGHT / 2.0,
 			snapped_z
 		)
+
+		tower_preview.global_position = snapped_position
+
+		# Check whether position is occupied
+		valid_placement = not is_cell_occupied(snapped_position)
+
+		# Change preview color
+		var material = tower_preview.material_override as StandardMaterial3D
+
+		if valid_placement:
+			material.albedo_color = Color(0.0, 1.0, 0.0, 0.45)
+		else:
+			material.albedo_color = Color(1.0, 0.0, 0.0, 0.45)
+
 	else:
 		valid_placement = false
 
@@ -152,12 +190,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not placing_tower:
 		return
 
-	# Left click locks tower in place
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 
 			if not valid_placement:
+				print("Cannot place tower here!")
 				return
+
+			# Get grid cell
+			var cell = get_grid_cell(tower_preview.global_position)
+
+			# Register occupied cell
+			occupied_cells[cell] = true
 
 			# Permanent tower material
 			var final_material = StandardMaterial3D.new()
@@ -169,6 +213,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			player_money -= TOWER_COST
 			hud.update_money(player_money)
 
+			print("Occupied cell: ", cell)
 			print(tower_preview.global_position)
 			print("Tower placed! Money remaining: $", player_money)
 
@@ -196,7 +241,6 @@ func _on_cancel_tower_requested() -> void:
 	placing_tower = false
 	valid_placement = false
 
-	# Restore buttons
 	hud.set_action_buttons_visible(true)
 
 	print("Tower placement cancelled!")

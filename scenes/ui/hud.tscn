@@ -48,13 +48,14 @@ theme_override_font_sizes/font_size = 24
 text = "Buy Tower - $50"
 
 [node name="CancelTowerButton" type="Button" parent="." unique_id=987315504]
+visible = false
 layout_mode = 0
 offset_left = 456.0
 offset_top = 552.0
 offset_right = 696.0
 offset_bottom = 616.0
 theme_override_font_sizes/font_size = 24
-text = "CANCEL"
+text = "CANCEL [ESC]"
 
 [node name="SendTroopButton" type="Button" parent="." unique_id=730679947]
 layout_mode = 0
