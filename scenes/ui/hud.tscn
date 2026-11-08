@@ -47,6 +47,16 @@ offset_bottom = 616.0
 theme_override_font_sizes/font_size = 24
 text = "Buy Tower - $50"
 
+[node name="CancelTowerButton" type="Button" parent="." unique_id=987315504]
+visible = false
+layout_mode = 0
+offset_left = 456.0
+offset_top = 552.0
+offset_right = 696.0
+offset_bottom = 616.0
+theme_override_font_sizes/font_size = 24
+text = "CANCEL [ESC]"
+
 [node name="SendTroopButton" type="Button" parent="." unique_id=730679947]
 layout_mode = 0
 offset_left = 596.0
@@ -57,4 +67,5 @@ theme_override_font_sizes/font_size = 24
 text = "Send Troop - $10"
 
 [connection signal="pressed" from="BuyTowerButton" to="." method="_on_buy_tower_button_pressed"]
+[connection signal="pressed" from="CancelTowerButton" to="." method="_on_buy_tower_button_pressed"]
 [connection signal="pressed" from="SendTroopButton" to="." method="_on_send_troop_button_pressed"]
