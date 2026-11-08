@@ -16,7 +16,7 @@ const MAX_Z: float = 6.0
 const TOWER_WIDTH: float = 1.0
 const TOWER_DEPTH: float = 1.0
 
-var player_money: int = 100
+var player_money: int = 500
 
 var placing_tower: bool = false
 var tower_preview: MeshInstance3D = null
@@ -91,6 +91,30 @@ func is_cell_occupied(position: Vector3) -> bool:
 
 
 # -------------------------
+# CREATE TOWER PREVIEW
+# -------------------------
+
+func create_tower_preview() -> void:
+	tower_preview = MeshInstance3D.new()
+
+	var mesh = BoxMesh.new()
+	mesh.size = Vector3(TOWER_WIDTH, TOWER_HEIGHT, TOWER_DEPTH)
+
+	tower_preview.mesh = mesh
+
+	# Transparent preview material
+	var preview_material = StandardMaterial3D.new()
+	preview_material.albedo_color = Color(1.0, 0.0, 0.0, 0.45)
+	preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	tower_preview.material_override = preview_material
+
+	add_child(tower_preview)
+
+	valid_placement = false
+
+
+# -------------------------
 # TOWER PURCHASING
 # -------------------------
 
@@ -107,22 +131,7 @@ func _on_buy_tower_requested() -> void:
 
 	hud.set_action_buttons_visible(false)
 
-	# Create tower preview
-	tower_preview = MeshInstance3D.new()
-
-	var mesh = BoxMesh.new()
-	mesh.size = Vector3(TOWER_WIDTH, TOWER_HEIGHT, TOWER_DEPTH)
-
-	tower_preview.mesh = mesh
-
-	# Transparent preview material
-	var preview_material = StandardMaterial3D.new()
-	preview_material.albedo_color = Color(1.0, 0.0, 0.0, 0.45)
-	preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-
-	tower_preview.material_override = preview_material
-
-	add_child(tower_preview)
+	create_tower_preview()
 
 	print("Choose where to place your tower!")
 
@@ -151,12 +160,12 @@ func _process(_delta: float) -> void:
 		var snapped_x = round(hit.x / GRID_SIZE) * GRID_SIZE
 		var snapped_z = round(hit.z / GRID_SIZE) * GRID_SIZE
 
-		# Clamp to battlefield boundaries
+		# Keep the entire tower inside the battlefield
+		# while preserving grid alignment
 		var half_width = TOWER_WIDTH / 2.0
 		var half_depth = TOWER_DEPTH / 2.0
 
 		snapped_x = clampf(snapped_x, MIN_X, MAX_X)
-
 		snapped_z = clampf(snapped_z, MIN_Z, MAX_Z)
 
 		var snapped_position = Vector3(
@@ -193,17 +202,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 
+			if tower_preview == null:
+				return
+
 			if not valid_placement:
 				print("Cannot place tower here!")
+				return
+
+			if player_money < TOWER_COST:
+				stop_tower_building()
 				return
 
 			# Get grid cell
 			var cell = get_grid_cell(tower_preview.global_position)
 
+			if occupied_cells.has(cell):
+				print("This grid cell is already occupied!")
+				return
+
 			# Register occupied cell
 			occupied_cells[cell] = true
 
-			# Permanent tower material
+			# Turn the preview into a permanent tower
 			var final_material = StandardMaterial3D.new()
 			final_material.albedo_color = Color(0.0, 0.0, 0.0, 1.0)
 
@@ -217,13 +237,32 @@ func _unhandled_input(event: InputEvent) -> void:
 			print(tower_preview.global_position)
 			print("Tower placed! Money remaining: $", player_money)
 
-			# Finish placement
+			# The old preview is now a permanent tower
 			tower_preview = null
-			placing_tower = false
 			valid_placement = false
 
-			# Restore buttons
-			hud.set_action_buttons_visible(true)
+			# Keep building if we can afford another tower
+			if player_money >= TOWER_COST:
+				create_tower_preview()
+				print("Place another tower!")
+			else:
+				print("Not enough money for another tower!")
+				stop_tower_building()
+
+
+# -------------------------
+# STOP TOWER BUILDING
+# -------------------------
+
+func stop_tower_building() -> void:
+	if tower_preview != null:
+		tower_preview.queue_free()
+		tower_preview = null
+
+	placing_tower = false
+	valid_placement = false
+
+	hud.set_action_buttons_visible(true)
 
 
 # -------------------------
@@ -234,14 +273,7 @@ func _on_cancel_tower_requested() -> void:
 	if not placing_tower:
 		return
 
-	if tower_preview:
-		tower_preview.queue_free()
-		tower_preview = null
-
-	placing_tower = false
-	valid_placement = false
-
-	hud.set_action_buttons_visible(true)
+	stop_tower_building()
 
 	print("Tower placement cancelled!")
 
