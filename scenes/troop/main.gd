@@ -25,6 +25,11 @@ func _ready() -> void:
 
 	hud.send_troop_requested.connect(_on_send_troop_requested)
 	hud.buy_tower_requested.connect(_on_buy_tower_requested)
+	hud.cancel_tower_requested.connect(_on_cancel_tower_requested)
+
+	# Allow clicks through empty HUD space.
+	# Child buttons remain interactive.
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	hud.update_money(player_money)
 
@@ -74,7 +79,7 @@ func _on_buy_tower_requested() -> void:
 	placing_tower = true
 	valid_placement = false
 
-	# Hide both HUD buttons
+	# Hide normal buttons and show Cancel
 	hud.set_action_buttons_visible(false)
 
 	# Create tower preview
@@ -85,7 +90,7 @@ func _on_buy_tower_requested() -> void:
 
 	tower_preview.mesh = mesh
 
-	# Transparent blue preview material
+	# Transparent red preview
 	var preview_material = StandardMaterial3D.new()
 	preview_material.albedo_color = Color(1.0, 0.0, 0.0, 0.45)
 	preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -107,7 +112,6 @@ func _process(_delta: float) -> void:
 
 	var mouse_position = get_viewport().get_mouse_position()
 
-	# Shoot a ray from the camera through the mouse
 	var ray_origin = camera.project_ray_origin(mouse_position)
 	var ray_direction = camera.project_ray_normal(mouse_position)
 
@@ -129,21 +133,21 @@ func _process(_delta: float) -> void:
 
 
 # -------------------------
-# PLACING / CANCELING TOWER
+# PLACING TOWER
 # -------------------------
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if not placing_tower:
 		return
 
-	# Left click places the tower
+	# Left click locks tower in place
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 
 			if not valid_placement:
 				return
 
-			# Make the tower permanent
+			# Permanent tower material
 			var final_material = StandardMaterial3D.new()
 			final_material.albedo_color = Color(0.0, 0.0, 0.0, 1.0)
 
@@ -155,25 +159,44 @@ func _input(event: InputEvent) -> void:
 
 			print("Tower placed! Money remaining: $", player_money)
 
-			# Exit placement mode
+			# Finish placement
 			tower_preview = null
 			placing_tower = false
 			valid_placement = false
 
-			# Show buttons again
+			# Restore buttons
 			hud.set_action_buttons_visible(true)
 
-	# Escape cancels placement
+
+# -------------------------
+# CANCEL TOWER PLACEMENT
+# -------------------------
+
+func _on_cancel_tower_requested() -> void:
+	if not placing_tower:
+		return
+
+	if tower_preview:
+		tower_preview.queue_free()
+		tower_preview = null
+
+	placing_tower = false
+	valid_placement = false
+
+	# Restore buttons
+	hud.set_action_buttons_visible(true)
+
+	print("Tower placement cancelled!")
+
+
+# -------------------------
+# ESCAPE KEY
+# -------------------------
+
+func _input(event: InputEvent) -> void:
+	if not placing_tower:
+		return
+
 	if event is InputEventKey:
 		if event.keycode == KEY_ESCAPE and event.pressed and not event.echo:
-
-			if tower_preview:
-				tower_preview.queue_free()
-				tower_preview = null
-
-			placing_tower = false
-			valid_placement = false
-
-			hud.set_action_buttons_visible(true)
-
-			print("Tower placement cancelled!")
+			_on_cancel_tower_requested()
