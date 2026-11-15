@@ -226,19 +226,21 @@ func _build_purchase_controls() -> void:
 	detail_label = _label(self, "Sentry / $50", Vector2(26, 751), Vector2(365, 25), 19)
 	detail_stats = _label(self, "Place on an empty tile in your half.", Vector2(26, 780), Vector2(365, 23), 13, MUTED)
 	troop_detail_label = _label(self, "Troop / $10", Vector2(1050, 750), Vector2(350, 25), 19)
+	troop_detail_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	troop_detail_stats = _label(self, "HP 35 / Damage 7", Vector2(1050, 780), Vector2(350, 23), 13, MUTED)
-	troop_description = _paragraph(self, "", Vector2(778, 848), Vector2(622, 36), 13, MUTED)
+	troop_detail_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	troop_description = _paragraph(self, "", Vector2(1050, 807), Vector2(350, 36), 13, MUTED)
+	troop_description.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	upgrade_button = _button(self, "Upgrade [U]", Vector2(26, 810), Vector2(137, 29), func(): action.emit("upgrade", null), 13)
 	sell_button = _button(self, "Sell [Del]", Vector2(171, 810), Vector2(105, 29), func(): action.emit("sell", null), 13)
 	target_button = _button(self, "Target: First", Vector2(284, 810), Vector2(179, 29), func(): action.emit("target", null), 13)
 	tip_label = _paragraph(self, Rules.TOWERS.sentry.description, Vector2(26, 807), Vector2(650, 36), 14, MUTED)
 	for i in range(3):
 		var kind: String = ["economy", "army", "fortify"][i]
-		var button := _button(self, kind.capitalize(), Vector2(26 + i*199, 848), Vector2(189, 29), func(): action.emit("research", kind), 13)
+		var button := _button(self, kind.capitalize(), Vector2(426.5 + i*199, 848), Vector2(189, 29), func(): action.emit("research", kind), 13)
 		button.tooltip_text = Rules.RESEARCH[kind].description
 		research_buttons[kind] = button
-	_label(self, "B  Buy tower     T  Send troop     1-4  Tower type     5-9  Troop type     Right click / Esc  Cancel     F  Speed", Vector2(26, 880), Vector2(1050, 18), 11, MUTED)
-	_label(self, "PLAYER vs AI", Vector2(1240, 880), Vector2(160, 18), 11, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_label(self, "B  Buy tower     T  Send troop     1-4  Tower type     5-9  Troop type     Right click / Esc  Cancel     F  Speed", Vector2(24, 880), Vector2(1392, 18), 11, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 func _overlay() -> Control:
 	var layer := Control.new()
@@ -324,7 +326,7 @@ func show_menu(stats: Dictionary, can_resume: bool = false) -> void:
 	if is_instance_valid(result_layer):
 		result_layer.queue_free()
 		result_layer = null
-	record_label.text = "%d wins  /  %d losses  /  %d draws    |    ELO %d" % [stats.get("wins", 0), stats.get("losses", 0), stats.get("draws", 0), stats.get("elo", stats.get("rating", 1000))]
+	record_label.text = "%d wins  /  %d losses    |    ELO %d" % [stats.get("wins", 0), stats.get("losses", 0), stats.get("elo", stats.get("rating", 1000))]
 	toast.hide()
 
 func hide_menu() -> void:
