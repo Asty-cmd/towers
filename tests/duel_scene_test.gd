@@ -18,18 +18,32 @@ func tap(game: Node, key: Key) -> void:
 
 func run_checks() -> void:
 	var game = load("res://scenes/troop/main.tscn").instantiate()
+	game.save_path = "res://tests/.validation_profile.json"
+	check(game.profile.elo == 200, "New profiles start at200 ELO")
 	root.add_child(game)
 	await process_frame
 	game.set_process(false)
 	game.sound_enabled = false
 	game.save_path = "res://tests/.validation_profile.json"
-	game.profile = {"wins": 0, "losses": 0, "draws": 0, "elo": 1000, "matches": 0}
+	game.profile = {"wins": 0, "losses": 0, "draws": 0, "elo": 200, "matches": 0}
 	check(game.has_node("MockBase") and game.has_node("EnemyBase/MockBase2"), "Original bases retained")
 	check(game.has_node("CanvasLayer/HUD/BuyTowerButton"), "Original purchase UI retained")
 	check(game.hud.menu_layer.visible and not game.playing, "Menu starts with frozen arena")
 	check(game.hud.sound_button.is_visible_in_tree(), "Sound control visible in menu")
 	check(not game.hud.difficulty_picker.disabled, "Difficulty can be chosen before starting")
-	game.hud.action.emit("start", {"difficulty": 1})
+	game._update_hud()
+	game.hud.show_menu(game.profile)
+	check(game.hud.difficulty_picker.item_count == 5, "Five rated difficulty choices are available")
+	check(game.hud.difficulty_picker.selected == 0, "New menu defaults to200 ELO opponent")
+	for rank in range(5):
+		var title: String = game.hud.difficulty_picker.get_item_text(rank)
+		check(title.contains(game.Rules.DIFFICULTIES[rank]) and title.contains(str(200 * (rank + 1))) and title.contains("ELO"), "Difficulty name shows opponent ELO")
+		game.hud.difficulty_picker.select(rank)
+		game.hud.difficulty_picker.item_selected.emit(rank)
+		check_preview(game, rank)
+	game.hud.difficulty_picker.select(0)
+	game.hud.difficulty_picker.item_selected.emit(0)
+	game.hud.action.emit("start", {"difficulty": 0})
 	game.match_model.ai_enabled = false
 	check(game.playing and game.match_model.phase == "prep", "Menu starts preparation")
 	check(game.match_model.players[0].money == 500, "Original starting funds retained")
@@ -190,11 +204,11 @@ func run_checks() -> void:
 	game.match_model.phase = "ended"
 	game.match_model.winner = 0
 	game._finish_match()
-	check(game.profile.wins == 1 and game.profile.elo == 1016, "Equal-rated win uses ELO expected-score update")
+	check(game.profile.wins == 1 and game.profile.elo == 216, "Equal-rated win uses ELO expected-score update")
 	check(game.hud.result_layer.visible and _has_text(game.hud.result_layer, "ELO"), "Result shows ELO")
 	game.profile.wins = 0
 	game._load_profile()
-	check(game.profile.wins == 1 and game.profile.elo == 1016, "ELO profile persists and reloads")
+	check(game.profile.wins == 1 and game.profile.elo == 216, "ELO profile persists and reloads")
 	game._finish_match()
 	check(game.profile.matches == 1, "Match result recorded once")
 	var file := FileAccess.open(game.save_path, FileAccess.WRITE)
@@ -205,13 +219,51 @@ func run_checks() -> void:
 	game._action("restart")
 	check(game.match_model.phase == "prep" and game.tower_nodes.is_empty() and game.troop_nodes.is_empty(), "Restart resets battle actors")
 	check(not game.paused and game.speed == 1 and not game.hud.result_layer, "Restart clears overlays and speed")
-	game.start_match({"difficulty": 2})
-	check(game.difficulty == 1 and game.match_model.difficulty == 1, "Ongoing duel cannot change difficulty through start options")
+	game.start_match({"difficulty": 4})
+	check(game.difficulty == 0 and game.match_model.difficulty == 0, "Ongoing duel cannot change difficulty through start options")
+	_check_elo_results(game)
 	DirAccess.remove_absolute(game.save_path)
 	game.queue_free()
 	await process_frame
 	print("Scene integration: ", checks, " checks / ", failures, " failures")
 	quit(0 if failures == 0 else 1)
+
+func check_preview(game: Node, rank: int) -> void:
+	var current: int = game.profile.elo
+	var won: int = game.Rules.elo_after_result(current, rank, 1.0)
+	var lost: int = game.Rules.elo_after_result(current, rank, 0.0)
+	check(game.hud.elo_preview_label.text.contains("If you win: %d ELO" % won), "Selected opponent preview shows exact winning ELO")
+	check(game.hud.elo_preview_label.text.contains("If you lose: %d ELO" % lost), "Selected opponent preview shows exact losing ELO")
+
+func _check_elo_results(game: Node) -> void:
+	check(game.Rules.elo_after_result(200, 0, 1.0) == 216, "Equal-rated win gains16 ELO")
+	check(game.Rules.elo_after_result(200, 0, 0.0) == 184, "Equal-rated loss loses16 ELO")
+	check(game.Rules.elo_after_result(100, 4, 0.0) == 100, "ELO cannot fall below100")
+	check(game.Rules.elo_after_result(100000, 0, 1.0) == 100001, "ELO has no upper cap or rounded-win ceiling")
+	check(game.Rules.elo_after_result(200, 4, 1.0) > game.Rules.elo_after_result(200, 0, 1.0), "Higher-rated opponents award more for a win")
+	for rank in range(5):
+		for result in [0, 1]:
+			game.match_model.phase = "ended"
+			game.start_match({"difficulty": rank})
+			game.match_model.ai_enabled = false
+			game.profile = {"wins":0, "losses":0, "draws":0, "elo":200, "matches":0}
+			game._update_hud()
+			game.hud.show_menu(game.profile, true)
+			check_preview(game, rank)
+			var expected: int = game.Rules.elo_after_result(200, rank, 1.0 if result == 0 else 0.0)
+			game.hud.hide_menu()
+			game.match_model.phase = "ended"
+			game.match_model.winner = result
+			game._finish_match()
+			check(game.profile.elo == expected, "Actual result matches preview at rank%d result%d" % [rank,result])
+			game.profile.elo = 200
+			game._load_profile()
+			check(game.profile.elo == expected, "Saved ELO matches preview at rank%d result%d" % [rank,result])
+	var file := FileAccess.open(game.save_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"elo":12,"wins":1,"losses":3,"matches":4}))
+	file.close()
+	game._load_profile()
+	check(game.profile.elo == 100, "Low saved ELO is clamped to100")
 
 func _has_text(node: Node, text: String) -> bool:
 	if node is Label and node.text.contains(text): return true

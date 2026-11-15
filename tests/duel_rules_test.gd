@@ -103,7 +103,7 @@ func _initialize() -> void:
 	paid = m.players[0].money
 	check(m.troop_counts(0) == 60 and not m.send_troop(0,"soldier") and m.players[0].money == paid, "live troop capacity rejects the61st order without charge")
 	# The AI buys both kinds of unit; it cannot obtain free initial defenses.
-	m = Match.new(1,42)
+	m = Match.new(0,42)
 	m.step(25.5)
 	check(m.players[1].built >= 3 and m.players[1].sent >= 3, "AI prepares both towers and troops")
 	check(m.players[1].spent > 0 and m.players[1].money < 500, "AI purchases consume real money")
@@ -116,11 +116,13 @@ func _initialize() -> void:
 	_sending_tests()
 	_formation_tests()
 	_strategy_test()
+	_difficulty_tests()
+	_policy_and_catalog_tests()
 	print("DUEL RULES: ", "PASS" if failures == 0 else "FAIL", " (", checks, " checks, ", failures, " failures)")
 	quit(0 if failures == 0 else 1)
 
 func fresh() -> RefCounted:
-	var m = Match.new(1,42)
+	var m = Match.new(0,42)
 	m.ai_enabled = false
 	return m
 
@@ -169,7 +171,7 @@ func _formation_tests() -> void:
 	check(m.troops[2].hp < hp, "ranged unit fires from behind a friendly front line")
 
 func _strategy_test() -> void:
-	var m = Match.new(1,42)
+	var m = Match.new(0,42)
 	m.buy_research(0,"army")
 	for index in range(3): m.send_troop(0,"hulk")
 	for index in range(4): m.send_troop(0,"sapper")
@@ -188,7 +190,81 @@ func _strategy_test() -> void:
 		m.events.clear()
 		if m.phase == "ended": break
 	print("STRATEGY SMOKE / winner=",m.winner," hp=",m.players[0].health,"/",m.players[1].health," time=",m.elapsed)
-	check(m.phase == "ended" and m.winner == 0, "normal-income combined-arms attack can defeat Regular AI")
+	check(m.phase == "ended" and m.winner == 0, "normal-income combined-arms attack can defeat 200 ELO AI")
+
+func _difficulty_tests() -> void:
+	check(Rules.DIFFICULTIES.size() == 5, "five opponent difficulties")
+	for mode in range(5):
+		var m = Match.new(mode,42)
+		m.ai_enabled = false
+		check(m.difficulty == mode and m.ai.difficulty == mode, "all five ranks survive model/brain initialization")
+		check(m.players[0].money == 500 and m.players[1].money == 500 and m.players[0].health == m.players[1].health, "rank never changes starting money or health")
+		check(m.players[0].income == 8 and m.players[1].income == 8 * (mode+1), "rank income multiplier applied once at initialization")
+		m.skip_prep()
+		var before: float = m.players[1].money
+		m.step(1)
+		check(absf(m.players[1].money-before-8*(mode+1)) < 0.001, "AI cash accrues at its effective income")
+		m.players[0].money = 9000
+		m.players[1].money = 9000
+		for level in range(1,4):
+			var player_before: float = m.players[0].money
+			var ai_before: float = m.players[1].money
+			check(m.buy_research(0,"economy") and m.buy_research(1,"economy"), "both sides can purchase every economy level")
+			check(absf((player_before-m.players[0].money)-(ai_before-m.players[1].money)) < 0.001, "rank never discounts research prices")
+			check(m.players[0].income == 8+level*3 and m.players[1].income == (8+level*3)*(mode+1), "economy bonus receives the rank multiplier exactly once")
+		before = m.players[1].money
+		m.step(1)
+		check(absf(m.players[1].money-before-17*(mode+1)) < 0.001, "maximum researched AI income is17through85")
+		for side in range(2):
+			before = m.players[side].money
+			check(m.send_troop(side,"soldier") and m.players[side].money == before-10, "troop prices remain identical across all ranks")
+
+func _policy_snapshot(m: RefCounted) -> String:
+	var buildings: Array = []
+	for tower in m.towers:
+		buildings.append([tower.kind,tower.cell.x,tower.cell.y,tower.level])
+	var army: Array = []
+	for troop in m.troops: army.append([troop.kind,troop.side])
+	return JSON.stringify([buildings,army,m.research,m.players[1].spent,m.ai.status])
+
+func _policy_and_catalog_tests() -> void:
+	var models: Array = []
+	for mode in range(5): models.append(Match.new(mode,42))
+	var same_policy := true
+	for decision in range(20):
+		for m in models:
+			m.players[1].money = 9999
+			m.ai.step(m,0.65)
+			if not is_equal_approx(m.ai.timer,0.65): same_policy = false
+		var baseline := _policy_snapshot(models[0])
+		for m in models:
+			if _policy_snapshot(m) != baseline: same_policy = false
+	check(same_policy, "all ranks make identical preparation decisions and use Veteran cadence with equal resources")
+	check(models[0].players[1].built == 5 and models[0].troop_counts(1) == 9, "all ranks prepare five towers and nine troops")
+	var seen_towers: Dictionary = {}
+	for tower in models[0].towers: seen_towers[tower.kind] = true
+	check(seen_towers.size() == Rules.TOWERS.size(), "AI purchases every tower type")
+	for m in models:
+		m.skip_prep()
+		m.elapsed = 120
+		for x in [-1,-2,-3]: m.buy_tower(0,"cannon",Vector2i(x,1))
+	var seen_troops: Dictionary = {}
+	for decision in range(250):
+		for m in models:
+			m.players[1].money = 9999
+			m.ai.step(m,0.65)
+		var baseline := _policy_snapshot(models[0])
+		for m in models:
+			if _policy_snapshot(m) != baseline: same_policy = false
+		for troop in models[0].troops: seen_troops[troop.kind] = true
+		for m in models: m.troops.clear()
+	check(same_policy, "all ranks make identical battle decisions when resources are equal")
+	for kind: String in Rules.RESEARCH:
+		check(models[0].research[1][kind] == 3, "AI purchases all three levels of research:"+kind)
+	for tower in models[0].towers:
+		if tower.side == 1: check(tower.level == 3, "AI upgrades every tower type to levelthree")
+	for kind: String in Rules.TROOPS:
+		check(seen_troops.has(kind), "AI can purchase troop:"+kind)
 
 func check(value: bool, description: String) -> void:
 	checks += 1

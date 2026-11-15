@@ -4,9 +4,9 @@ A player-versus-AI expansion of the team's original Godot prototype. The gray ba
 
 ## Play
 
-Reopen `project.godot` in Godot 4.7.2 and press **F5**. Choose Recruit, Regular, or Veteran difficulty from the menu, then start a duel. Difficulty is locked once the game starts. Both sides begin with **$500** and **500 HP**. You control the left territory; the AI controls the right.
+Reopen `project.godot` in Godot 4.7.2 and press **F5**. Choose Recruit (200 ELO), Regular (400 ELO), Veteran (600 ELO), Elite (800 ELO), or Master (1000 ELO) from the menu, then start a duel. Difficulty is locked once the game starts. Both sides begin with **$500** and **500 HP**. You control the left territory; the AI controls the right.
 
-Use the opening **25 seconds** to place towers and purchase troops for your opening attack. Press **Space** or **Ready** to end preparation early. During battle, each side earns **$8 per second** before research bonuses. Defeated troops pay bounties, and damaging or destroying enemy towers also earns money.
+Use the opening **25 seconds** to place towers and purchase troops for your opening attack. Press **Space** or **Ready** to end preparation early. During battle, you earn **$8 per second** before research bonuses. Defeated troops pay bounties, and damaging or destroying enemy towers also earns money.
 
 Destroy the opposing base to win. There is no sudden death, health reduction, or time-limit tiebreaker: the fight continues until a base reaches zero HP. Both base bars display remaining and maximum health as numbers.
 
@@ -51,9 +51,11 @@ The **hamburger icon** opens the menu and freezes the match. Sound and How to Pl
 
 Research lasts for the current match and has three levels. **Economy** adds $3 income per second per level. **Army** adds 15% health and damage per level to newly deployed troops. **Fortify** adds 20% tower health and 10% tower damage per level. Prices increase with each research level.
 
+All five opponents use the same Veteran-level decision-making: they build defenses, send mixed armies, research improvements, and upgrade their towers. All troop and tower types and all three research categories are available to the AI.
+
 ## ELO
 
-Wins, losses, draws, and ELO are saved on this computer. A match updates ELO using a K-factor of 32 against the selected AI opponent's rating: Recruit **800**, Regular **1000**, and Veteran **1200**. An equal-rated win adds 16 points. Existing saved ratings migrate to ELO automatically. This offline build does not connect to online matchmaking or public leaderboards.
+New players begin at **200 ELO**. ELO cannot drop below **100**, and it has no upper limit. The menu lists each opponent's ELO and previews your exact ELO after a win or loss before you start. A match uses a K-factor of 32 and accounts for the selected opponent's ELO; an equal-rated win adds 16 points. Wins and losses change ELO by at least one point, except losses at the 100-point floor. Existing saved progress is preserved, and older ratings migrate automatically. This offline build does not connect to online matchmaking or public leaderboards.
 
 ## Controls
 
@@ -86,6 +88,6 @@ godot --headless --path . --script res://tests/duel_rules_test.gd
 godot --headless --path . --script res://tests/duel_scene_test.gd
 ```
 
-The rules test covers purchases, combat, economy, AI fairness, formations, and the absence of timed match endings. The scene test covers purchase controls, hotkeys, paused inspection, numeric health displays, ELO, save migration, and restart. It uses an isolated save file and leaves the real profile unchanged.
+The rules test covers purchases, combat, economy, the complete AI purchase catalog, formations, and the absence of timed match endings. The scene test covers purchase controls, hotkeys, paused inspection, numeric health displays, all five ELO choices, win/loss previews matching saved match results, rating boundaries, save migration, and restart. It uses an isolated save file and leaves the real profile unchanged.
 
 For an optional rendered check, run `godot --path . --script res://tests/duel_visual_capture.gd`. It creates menu, battle, and paused-inspection PNGs in the project folder.

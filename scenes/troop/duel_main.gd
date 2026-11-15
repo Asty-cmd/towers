@@ -11,7 +11,7 @@ var playing := false
 var paused := false
 var menu_previous_pause := false
 var speed := 1
-var difficulty := 1
+var difficulty := 0
 var tower_kind := "sentry"
 var troop_kind := "soldier"
 var placing_tower := false
@@ -21,8 +21,7 @@ var inspected_target := -1
 var inspected_type := ""
 var tower_nodes: Dictionary = {}
 var troop_nodes: Dictionary = {}
-var profile := {"wins": 0, "losses": 0, "draws": 0, "elo": 1000, "matches": 0}
-const AI_ELO := [800, 1000, 1200]
+var profile := {"wins": 0, "losses": 0, "draws": 0, "elo": Rules.STARTING_ELO, "matches": 0}
 var save_path := "user://frontline_duel_profile.json"
 var result_saved := false
 var ui_timer := 0.0
@@ -125,7 +124,7 @@ func _setup_arena() -> void:
 
 func start_match(options: Dictionary = {}) -> void:
 	if not playing or match_model == null or match_model.phase == "ended":
-		difficulty = clampi(int(options.get("difficulty", 1)), 0, 2)
+		difficulty = clampi(int(options.get("difficulty", 0)), 0, Rules.DIFFICULTIES.size() - 1)
 	for voice in attack_voices:
 		voice.stop()
 		voice.stream_paused = false
@@ -452,9 +451,8 @@ func _finish_match() -> void:
 		profile.losses += 1
 	else:
 		profile.draws += 1
-	var expected := 1.0 / (1.0 + pow(10.0, float(AI_ELO[difficulty] - profile.elo) / 400.0))
 	var actual := 1.0 if result == 0 else (0.0 if result == 1 else 0.5)
-	profile.elo = maxi(0, roundi(profile.elo + 32.0 * (actual - expected)))
+	profile.elo = Rules.elo_after_result(profile.elo, difficulty, actual)
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file: file.store_string(JSON.stringify(profile))
 	_play("end")
@@ -469,7 +467,8 @@ func _load_profile() -> void:
 		if not data.has("elo") and (data.get("rating") is float or data.get("rating") is int):
 			data["elo"] = data.rating
 		for key in profile:
-			if data.get(key) is float or data.get(key) is int: profile[key] = maxi(0, int(data[key]))
+			if data.get(key) is float or data.get(key) is int:
+				profile[key] = maxi(Rules.MIN_ELO if key == "elo" else 0, int(data[key]))
 
 func _material(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()

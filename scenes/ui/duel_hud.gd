@@ -35,6 +35,8 @@ var help_layer: Control
 var result_layer: Control
 var difficulty_picker: OptionButton
 var record_label: Label
+var elo_preview_label: Label
+var preview_elo := 200
 var toast: Label
 var toast_serial := 0
 var money_label: Label
@@ -255,7 +257,7 @@ func _overlay() -> Control:
 
 func _build_menu() -> void:
 	menu_layer = _overlay()
-	var panel := _panel(menu_layer, Vector2(340, 175), Vector2(760, 550), Color("414141"))
+	var panel := _panel(menu_layer, Vector2(340, 155), Vector2(760, 590), Color("414141"))
 	_label(panel, "FRONTLINE: DUEL", Vector2(40, 26), Vector2(680, 68), 42).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label(panel, "PLAYER vs AI", Vector2(40, 99), Vector2(680, 30), 20, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_paragraph(panel, "Build towers. Send troops. Destroy the opposing base.\nBoth sides earn money and pay for the same units and defenses.", Vector2(60, 154), Vector2(640, 69), 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -263,16 +265,27 @@ func _build_menu() -> void:
 	difficulty_picker = OptionButton.new()
 	panel.add_child(difficulty_picker)
 	_place(difficulty_picker, Vector2(330, 242), Vector2(300, 44))
-	for name_value in Rules.DIFFICULTIES: difficulty_picker.add_item(name_value)
-	difficulty_picker.select(1)
+	for index in range(Rules.DIFFICULTIES.size()): difficulty_picker.add_item(Rules.difficulty_label(index))
+	difficulty_picker.select(0)
 	_skin_button(difficulty_picker, 20)
-	start_button = _button(panel, "START DUEL", Vector2(160, 303), Vector2(440, 50), func(): action.emit("start", {"difficulty": difficulty_picker.selected}), 23)
-	resume_button = _button(panel, "RESUME DUEL", Vector2(160, 364), Vector2(440, 42), func(): action.emit("resume", null), 20)
+	difficulty_picker.item_selected.connect(func(_index: int): _update_elo_preview())
+	elo_preview_label = _label(panel, "", Vector2(60, 292), Vector2(640, 49), 17, MUTED)
+	elo_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_update_elo_preview()
+	start_button = _button(panel, "START DUEL", Vector2(160, 353), Vector2(440, 45), func(): action.emit("start", {"difficulty": difficulty_picker.selected}), 23)
+	resume_button = _button(panel, "RESUME DUEL", Vector2(160, 407), Vector2(440, 38), func(): action.emit("resume", null), 20)
 	resume_button.hide()
-	_button(panel, "How to play", Vector2(160, 421), Vector2(211, 40), _open_help, 18)
-	sound_button = _button(panel, "Sound on", Vector2(389, 421), Vector2(211, 40), func(): action.emit("sound", null), 18)
-	record_label = _label(panel, "", Vector2(40, 482), Vector2(680, 35), 17, MUTED)
+	_button(panel, "How to play", Vector2(160, 459), Vector2(211, 40), _open_help, 18)
+	sound_button = _button(panel, "Sound on", Vector2(389, 459), Vector2(211, 40), func(): action.emit("sound", null), 18)
+	record_label = _label(panel, "", Vector2(40, 521), Vector2(680, 35), 17, MUTED)
 	record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func _update_elo_preview() -> void:
+	if not is_instance_valid(elo_preview_label): return
+	var mode: int = difficulty_picker.selected
+	var win_elo: int = Rules.elo_after_result(preview_elo, mode, 1.0)
+	var loss_elo: int = Rules.elo_after_result(preview_elo, mode, 0.0)
+	elo_preview_label.text = "If you win: %d ELO (%+d)\nIf you lose: %d ELO (%+d)" % [win_elo, win_elo - preview_elo, loss_elo, loss_elo - preview_elo]
 
 func _build_inspection() -> void:
 	inspection_panel = _panel(self, Vector2.ZERO, Vector2(282, 108), Color("292929"))
@@ -319,14 +332,16 @@ func show_menu(stats: Dictionary, can_resume: bool = false) -> void:
 	inspection_panel.hide()
 	difficulty_picker.disabled = can_resume
 	if can_resume:
-		difficulty_picker.select(clampi(int(state.get("difficulty", 1)), 0, Rules.DIFFICULTIES.size() - 1))
+		difficulty_picker.select(clampi(int(state.get("difficulty", 0)), 0, Rules.DIFFICULTIES.size() - 1))
 	resume_button.visible = can_resume
 	start_button.text = "NEW DUEL" if can_resume else "START DUEL"
 	help_layer.hide()
 	if is_instance_valid(result_layer):
 		result_layer.queue_free()
 		result_layer = null
-	record_label.text = "%d wins  /  %d losses    |    ELO %d" % [stats.get("wins", 0), stats.get("losses", 0), stats.get("elo", stats.get("rating", 1000))]
+	preview_elo = maxi(100, int(stats.get("elo", stats.get("rating", 200))))
+	record_label.text = "%d wins  /  %d losses    |    ELO %d" % [stats.get("wins", 0), stats.get("losses", 0), preview_elo]
+	_update_elo_preview()
 	toast.hide()
 
 func hide_menu() -> void:
@@ -342,6 +357,8 @@ func set_paused(value: bool) -> void:
 
 func update_state(s: Dictionary) -> void:
 	state = s
+	preview_elo = maxi(100, int(s.get("stats", {}).get("elo", s.get("stats", {}).get("rating", 200))))
+	_update_elo_preview()
 	var phase: String = s.get("phase", "prep")
 	var active: bool = phase in ["prep", "battle"] and not s.get("paused", false)
 	var credits: float = s.get("money", 0)
@@ -360,7 +377,7 @@ func update_state(s: Dictionary) -> void:
 	enemy_bar.tooltip_text = "Enemy base: %d / %d HP" % [enemy_bar.value, enemy_bar.max_value]
 	phase_label.text = {"prep": "PREPARATION", "battle": "BATTLE", "ended": "DUEL COMPLETE", "menu": "FRONTLINE: DUEL"}.get(phase, phase.to_upper())
 	var seconds: int = int(s.get("elapsed", 0))
-	time_label.text = "%02d:%02d  /  %s" % [seconds / 60, seconds % 60, Rules.DIFFICULTIES[clampi(int(s.get("difficulty", 1)),0,2)]]
+	time_label.text = "%02d:%02d  /  %s" % [seconds / 60, seconds % 60, Rules.difficulty_label(int(s.get("difficulty", 0)))]
 	if phase == "prep": time_label.text = "%d seconds to prepare" % ceili(float(s.get("prep_remaining", 25)))
 	phase_label.modulate = Color.WHITE
 	if s.get("paused", false): phase_label.text = "PAUSED"
@@ -443,7 +460,7 @@ func show_result(winner: int, stats: Dictionary) -> void:
 	_label(panel, ["VICTORY", "DEFEAT", "DRAW"][clampi(winner,0,2)], Vector2(36, 32), Vector2(528, 61), 43).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_paragraph(panel, ["Your forces won the duel. Your balance of attack and defense prevailed.", "Your opponent won the duel. Try a different balance of troops and towers.", "Neither side could claim the battlefield."][clampi(winner,0,2)], Vector2(45, 119), Vector2(510, 67), 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var duration: int = int(stats.get("elapsed", 0))
-	var rows := [["Battle duration", "%02d:%02d" % [duration/60, duration%60]], ["Troops defeated", str(stats.get("kills", 0))], ["Units deployed", str(stats.get("deployed", 0))], ["ELO", str(stats.get("elo", stats.get("rating", 1000)))]]
+	var rows := [["Battle duration", "%02d:%02d" % [duration/60, duration%60]], ["Troops defeated", str(stats.get("kills", 0))], ["Units deployed", str(stats.get("deployed", 0))], ["ELO", str(stats.get("elo", stats.get("rating", 200)))]]
 	for i in range(rows.size()):
 		_label(panel, rows[i][0], Vector2(48, 220+i*39), Vector2(350, 30), 18, MUTED)
 		_label(panel, rows[i][1], Vector2(400, 220+i*39), Vector2(150, 30), 21).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

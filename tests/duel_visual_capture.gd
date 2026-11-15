@@ -9,7 +9,14 @@ func capture() -> void:
 	for i in range(3): await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://duel-menu.png")
-	game.start_match({"difficulty": 1})
+	game.hud.difficulty_picker.select(4)
+	game.hud.difficulty_picker.item_selected.emit(4)
+	for i in range(2): await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://duel-menu-master.png")
+	game.hud.difficulty_picker.select(0)
+	game.hud.difficulty_picker.item_selected.emit(0)
+	game.start_match({"difficulty": 0})
 	game.tower_kind = "sentry"
 	game.place_tower(Vector2i(-3,1))
 	game.place_tower(Vector2i(-5,-1))

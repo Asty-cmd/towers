@@ -18,8 +18,29 @@ const RESEARCH: Dictionary = {
 	"army": {"name": "Army", "description": "+15% troop health and damage each level.", "cost": 90},
 	"fortify": {"name": "Fortify", "description": "+20% tower health and +10% tower damage each level.", "cost": 90}
 }
-const DIFFICULTIES: Array = ["Recruit", "Regular", "Veteran"]
+const DIFFICULTIES: Array = ["Recruit", "Regular", "Veteran", "Elite", "Master"]
+const DIFFICULTY_ELO: Array[int] = [200, 400, 600, 800, 1000]
+const AI_INCOME_MULTIPLIERS: Array[float] = [1.0, 2.0, 3.0, 4.0, 5.0]
+const STARTING_ELO := 200
+const MIN_ELO := 100
+const ELO_K := 32
 const TARGETS: Array = ["First", "Strongest", "Nearest"]
+
+static func difficulty_label(mode: int) -> String:
+	var rank := clampi(mode, 0, DIFFICULTIES.size() - 1)
+	return "%s · %d ELO" % [DIFFICULTIES[rank], DIFFICULTY_ELO[rank]]
+
+## Shared by the menu preview and final result, so the displayed stakes agree.
+static func elo_after_result(player_elo: int, mode: int, score: float) -> int:
+	var current := maxi(MIN_ELO, player_elo)
+	var rank := clampi(mode, 0, DIFFICULTY_ELO.size() - 1)
+	var expected := 1.0 / (1.0 + pow(10.0, float(DIFFICULTY_ELO[rank] - current) / 400.0))
+	var result := clampf(score, 0.0, 1.0)
+	var change := roundi(ELO_K * (result - expected))
+	# Integer rounding must not create an effective upper rating limit.
+	if result == 1.0: change = maxi(1, change)
+	elif result == 0.0: change = mini(-1, change)
+	return maxi(MIN_ELO, current + change)
 
 static func tower_stats(kind: String, level: int = 1) -> Dictionary:
 	if not TOWERS.has(kind): return {}

@@ -14,17 +14,18 @@ var elapsed := 0.0
 var ai_status := "Preparing defenses"
 var ai_enabled := true
 var last_error := ""
-var difficulty := 1
+var difficulty := 0
 var ai: RefCounted
 var _id := 0
 var _base_timers: Array[float] = [0.0, 0.0]
 var _spawn_columns: Array[int] = [0, 0]
 const FORMATION_OFFSETS: Array[float] = [0.0, -0.9, 0.9]
 
-func _init(mode: int = 1, seed_value: int = 42) -> void:
-	difficulty = clampi(mode, 0, 2)
+func _init(mode: int = 0, seed_value: int = 42) -> void:
+	difficulty = clampi(mode, 0, Rules.DIFFICULTIES.size() - 1)
 	for side in range(2):
 		players.append({"money": 500.0, "health": 500.0, "max_health": 500.0, "income": 8.0, "kills": 0, "sent": 0, "damage": 0.0, "spent": 0.0, "built": 0})
+	players[1].income *= Rules.AI_INCOME_MULTIPLIERS[difficulty]
 	ai = Brain.new(difficulty, seed_value)
 
 func can_build(side: int, cell: Vector2i) -> bool:
@@ -98,7 +99,8 @@ func buy_research(side: int, kind: String) -> bool:
 	var cost: int = Rules.research_cost(kind, research[side][kind])
 	if not _pay(side, cost): return false
 	research[side][kind] += 1
-	if kind == "economy": players[side].income = 8.0 + research[side].economy * 3.0
+	if kind == "economy":
+		players[side].income = (8.0 + research[side].economy * 3.0) * (Rules.AI_INCOME_MULTIPLIERS[difficulty] if side == 1 else 1.0)
 	if kind == "fortify":
 		for tower in towers:
 			if tower.side != side: continue

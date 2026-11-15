@@ -1,19 +1,19 @@
 extends RefCounted
-## Every AI decision uses the same purchase APIs and balance as the player.
+## One Veteran decision policy for every opponent. Purchases use the match API.
 var rng := RandomNumberGenerator.new()
 var timer := 0.0
-var difficulty := 1
+var difficulty := 0
 var status := "Preparing defenses"
 var placement_order: Array[Vector2i] = [Vector2i(4,1), Vector2i(2,-1), Vector2i(6,-1), Vector2i(3,2), Vector2i(5,-2), Vector2i(1,1), Vector2i(7,2), Vector2i(4,-3), Vector2i(6,3)]
 
-func _init(mode: int = 1, seed_value: int = 42) -> void:
-	difficulty = clampi(mode, 0, 2)
+func _init(mode: int = 0, seed_value: int = 42) -> void:
+	difficulty = clampi(mode, 0, 4)
 	rng.seed = seed_value
 
 func step(match_state: RefCounted, dt: float) -> void:
 	timer -= dt
 	if timer > 0: return
-	timer = [2.2, 1.25, 0.65][difficulty]
+	timer = 0.65
 	var m = match_state
 	if m.phase == "ended": return
 	var own: Array = []
@@ -29,22 +29,21 @@ func step(match_state: RefCounted, dt: float) -> void:
 		if troop.side == 0 and troop.position.x > 0: incoming += 1
 	if m.phase == "prep":
 		status = "Preparing defenses and an opening squad"
-		if own.size() < 3 + difficulty:
+		if own.size() < 5:
 			_build(m, own, ["sentry", "cannon", "frost", "sniper", "sentry"][own.size()])
 		elif m.research[1].economy == 0 and m.players[1].money >= 150:
 			m.buy_research(1, "economy")
-		elif m.troop_counts(1) < 5 + difficulty * 2:
+		elif m.troop_counts(1) < 9:
 			m.send_troop(1, "soldier")
 		return
 	if incoming >= 3 or own.size() < 3:
 		status = "Reinforcing against your attack"
 		if own.size() < 7 and m.players[1].money >= 110:
 			_build(m, own, "cannon" if incoming > 4 else "sentry")
-	if difficulty >= 1 and m.players[1].money > 180:
-		if m.research[1].economy < 2 and m.elapsed < 100:
-			if m.buy_research(1, "economy"): return
-		elif m.research[1].army < 3:
-			if m.buy_research(1, "army"): return
+	if m.players[1].money > 180:
+		var priorities := ["economy", "army", "fortify"] if m.elapsed < 100 else ["army", "fortify", "economy"]
+		for kind in priorities:
+			if m.research[1][kind] < 3 and m.buy_research(1, kind): return
 		for tower in own:
 			if tower.level < 3 and m.upgrade_tower(1, tower.id): return
 	if m.players[1].money < 25: return
@@ -56,10 +55,10 @@ func step(match_state: RefCounted, dt: float) -> void:
 		status = "Sappers are targeting your towers"
 	elif roll < 0.28 + enemy_splash * 0.08:
 		kind = "hulk"
-	elif roll < 0.55: kind = "ranger" if difficulty > 0 else "soldier"
+	elif roll < 0.55: kind = "ranger"
 	elif roll < 0.72: kind = "runner"
 	if not m.send_troop(1, kind): m.send_troop(1, "soldier")
-	if difficulty == 2 and m.players[1].money > 80:
+	if m.players[1].money > 80:
 		m.send_troop(1, "soldier")
 		m.send_troop(1, "soldier")
 
