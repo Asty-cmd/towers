@@ -9,17 +9,20 @@ const Effects = preload("res://game/battle_effects.gd")
 var match_model: RefCounted
 var playing := false
 var paused := false
-var help_previous_pause := false
+var menu_previous_pause := false
 var speed := 1
 var difficulty := 1
 var tower_kind := "sentry"
 var troop_kind := "soldier"
-var troop_count := 1
 var placing_tower := false
 var selected := -1
+var inspected: Dictionary = {}
+var inspected_target := -1
+var inspected_type := ""
 var tower_nodes: Dictionary = {}
 var troop_nodes: Dictionary = {}
-var profile := {"wins": 0, "losses": 0, "draws": 0, "rating": 1000, "matches": 0}
+var profile := {"wins": 0, "losses": 0, "draws": 0, "elo": 1000, "matches": 0}
+const AI_ELO := [800, 1000, 1200]
 var save_path := "user://frontline_duel_profile.json"
 var result_saved := false
 var ui_timer := 0.0
@@ -123,6 +126,9 @@ func start_match(options: Dictionary = {}) -> void:
 	speed = 1
 	placing_tower = false
 	selected = -1
+	inspected_target = -1
+	inspected_type = ""
+	inspected.clear()
 	hud.hide_menu()
 	hud.set_paused(false)
 	hud.notify_message("25 seconds to prepare. Buy towers and queue troops for the opening push.")
@@ -138,6 +144,7 @@ func _process(delta: float) -> void:
 		_sync_actors()
 		if match_model.phase == "ended": _finish_match()
 	_update_preview()
+	_update_inspection()
 	ui_timer -= delta
 	if ui_timer <= 0:
 		ui_timer = 0.1
@@ -159,7 +166,7 @@ func _sync_actors() -> void:
 			add_child(actor)
 			tower_nodes[tower.id] = actor
 		tower_nodes[tower.id].sync(tower)
-		tower_nodes[tower.id].set_selected(tower.id == selected)
+		tower_nodes[tower.id].set_selected(tower.id == selected or tower.id == inspected_target)
 	for id in tower_nodes.keys():
 		if not alive_towers.has(id):
 			tower_nodes[id].queue_free()
@@ -182,6 +189,7 @@ func _choose_build() -> void:
 	if not _can_command(): return
 	placing_tower = not placing_tower
 	selected = -1
+	inspected_target = -1
 	if placing_tower: hud.notify_message("Place on your half. The center route and enemy territory are reserved.")
 	_update_hud()
 
@@ -199,30 +207,30 @@ func place_tower(cell: Vector2i) -> bool:
 
 func _send() -> void:
 	if not _can_command(): return
-	if match_model.send_troop(0, troop_kind, troop_count):
+	if match_model.send_troop(0, troop_kind):
 		_play("send")
-		hud.notify_message(("Queued" if match_model.phase == "prep" else "Deploying") + " %d %s" % [troop_count, Rules.TROOPS[troop_kind].name])
+		_sync_actors()
 	else:
-		hud.notify_message("Order unavailable. Check funds, cooldown and deployment capacity.", Color("efb3a9"))
+		hud.notify_message("Order unavailable. Check funds and deployment capacity.", Color("efb3a9"))
 		_play("error")
 	_update_hud()
 
 func _can_command() -> bool:
-	return playing and not paused and match_model.phase != "ended"
+	return playing and not paused and not hud.menu_layer.visible and match_model.phase != "ended"
 
 func _action(command: String, payload: Variant = null) -> void:
 	match command:
 		"start": start_match(payload)
 		"tower_kind": tower_kind = str(payload)
 		"troop_kind": troop_kind = str(payload)
-		"count": troop_count = int(payload)
 		"buy": _choose_build()
-		"send":
-			if payload is int: troop_count = int(payload)
-			_send()
+		"send": _send()
 		"cancel":
 			placing_tower = false
 			selected = -1
+			inspected_target = -1
+			inspected_type = ""
+			inspected.clear()
 		"upgrade", "sell", "target":
 			if not _can_command() or selected < 0: return
 			if command == "target": match_model.cycle_target(0, selected)
@@ -232,42 +240,43 @@ func _action(command: String, payload: Variant = null) -> void:
 			_sync_actors()
 		"research":
 			if _can_command() and not match_model.buy_research(0, str(payload)): hud.notify_message("Research unavailable: maximum level or insufficient funds.")
-		"ability":
-			if _can_command() and not match_model.use_ability(0, str(payload)): hud.notify_message("Ability unavailable. Check the phase or cooldown.")
 		"skip":
 			if _can_command(): match_model.skip_prep()
 		"speed": speed = speed % 3 + 1
 		"sound": sound_enabled = not sound_enabled
 		"pause": _set_pause(not paused)
-		"resume": _set_pause(false)
-		"help_pause":
-			if bool(payload):
-				help_previous_pause = paused
-				paused = true
-			else: paused = help_previous_pause
+		"resume":
+			if hud.menu_layer.visible:
+				hud.hide_menu()
+				_set_pause(menu_previous_pause)
+			else: _set_pause(false)
 		"restart": start_match({"difficulty": difficulty})
 		"menu":
-			playing = false
-			paused = false
-			placing_tower = false
-			selected = -1
-			hud.set_paused(false)
-			hud.show_menu(profile)
+			menu_previous_pause = paused
+			paused = true
+			hud.set_paused(true)
+			hud.show_menu(profile, playing and match_model.phase != "ended")
+			_update_inspection()
 	_update_hud()
 
 func _set_pause(value: bool) -> void:
 	if not playing or match_model.phase == "ended": return
 	paused = value
 	hud.set_paused(value)
+	_update_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not playing or match_model.phase == "ended" or hud.help_layer.visible: return
+	if hud.menu_layer.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			_action("resume")
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_B: _choose_build()
 			KEY_T: _send()
 			KEY_ESCAPE:
-				if placing_tower or selected >= 0: _action("cancel")
+				if not paused and (placing_tower or selected >= 0 or inspected_target >= 0): _action("cancel")
 				else: _set_pause(not paused)
 			KEY_SPACE:
 				if match_model.phase == "prep" and not paused: _action("skip")
@@ -276,28 +285,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F: _action("speed")
 			KEY_U: _action("upgrade")
 			KEY_DELETE: _action("sell")
-			KEY_Q: _action("ability", "rally")
-			KEY_W: _action("ability", "barrage")
-			KEY_E: _action("ability", "repair")
 			KEY_1, KEY_2, KEY_3, KEY_4: tower_kind = Rules.TOWERS.keys()[event.keycode - KEY_1]
+			KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: troop_kind = Rules.TROOPS.keys()[event.keycode - KEY_5]
 		_update_hud()
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_RIGHT: _action("cancel")
-		if event.button_index == MOUSE_BUTTON_LEFT and _can_command():
-			var cell := _mouse_cell()
-			if placing_tower: place_tower(cell)
-			else:
-				selected = -1
-				var mouse := get_viewport().get_mouse_position()
-				var closest := 35.0
-				for tower in match_model.towers:
-					if tower.side != 0: continue
-					var distance := mouse.distance_to(camera.unproject_position(tower.position))
-					if tower.cell == cell or distance < closest:
-						closest = distance
-						selected = tower.id
-				_sync_actors()
-				_update_hud()
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if placing_tower and _can_command(): place_tower(_mouse_cell())
+			else: _select_at(event.position)
 
 func _mouse_cell() -> Vector2i:
 	var mouse := get_viewport().get_mouse_position()
@@ -305,6 +300,91 @@ func _mouse_cell() -> Vector2i:
 	var hit: Variant = Plane(Vector3.UP, 0).intersects_ray(camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
 	if hit == null: return Vector2i(999, 999)
 	return Vector2i(roundi(hit.x / 2.0), roundi(hit.z / 2.0))
+
+func _entity_info(entity: Dictionary, type: String) -> Dictionary:
+	if entity.is_empty(): return {}
+	var info := entity.duplicate()
+	info["entity_type"] = type
+	if type == "tower":
+		var stats: Dictionary = Rules.tower_stats(entity.kind, entity.level)
+		info["damage"] = stats.damage * (1.0 + match_model.research[entity.side].fortify * 0.1)
+		info["range"] = stats.range
+		info["interval"] = stats.interval
+		info["name"] = stats.name
+	else:
+		var stats: Dictionary = Rules.TROOPS[entity.kind]
+		info["range"] = stats.range
+		info["interval"] = stats.interval
+		info["name"] = stats.name
+	return info
+
+func _find_inspected_target() -> Dictionary:
+	if inspected_target < 0: return {}
+	var entities: Array = match_model.towers if inspected_type == "tower" else match_model.troops
+	for entity in entities:
+		if entity.id == inspected_target: return _entity_info(entity, inspected_type)
+	inspected_target = -1
+	inspected_type = ""
+	return {}
+
+func _actor_screen_rect(actor: Node3D) -> Rect2:
+	# Project the actual box, including its top. A ground-cell lookup misses
+	# tall silhouettes and cannot distinguish troops standing near a tower.
+	var body := actor.get_node("MeshInstance3D") as MeshInstance3D
+	var bounds := body.get_aabb()
+	var rect := Rect2()
+	var first := true
+	for i in range(8):
+		var corner := bounds.position + Vector3(bounds.size.x if i & 1 else 0.0, bounds.size.y if i & 2 else 0.0, bounds.size.z if i & 4 else 0.0)
+		var world_corner := body.global_transform * corner
+		if camera.is_position_behind(world_corner): continue
+		var point := camera.unproject_position(world_corner)
+		if first:
+			rect = Rect2(point, Vector2.ZERO)
+			first = false
+		else: rect = rect.expand(point)
+	return rect.grow(4.0) if not first else Rect2()
+
+func get_inspection_at(mouse: Vector2) -> Dictionary:
+	if mouse.y < 145 or mouse.y >= 675: return {}
+	var hit: Dictionary = {}
+	var closest := INF
+	for type in ["tower", "troop"]:
+		var entities: Array = match_model.towers if type == "tower" else match_model.troops
+		var nodes: Dictionary = tower_nodes if type == "tower" else troop_nodes
+		for entity in entities:
+			if not nodes.has(entity.id) or entity.hp <= 0: continue
+			var actor: Node3D = nodes[entity.id]
+			if not _actor_screen_rect(actor).has_point(mouse): continue
+			var depth := camera.global_position.distance_squared_to(actor.global_position)
+			if depth < closest:
+				closest = depth
+				hit = _entity_info(entity, type)
+	return hit
+
+func _select_at(mouse: Vector2) -> void:
+	var info := get_inspection_at(mouse)
+	selected = -1
+	inspected_target = -1
+	inspected_type = ""
+	if not info.is_empty():
+		if info.entity_type == "tower" and info.side == 0: selected = info.id
+		else:
+			inspected_target = info.id
+			inspected_type = info.entity_type
+	inspected = info
+	_sync_actors()
+	_update_hud()
+
+func _update_inspection(mouse: Vector2 = Vector2(-1, -1)) -> void:
+	if mouse == Vector2(-1, -1): mouse = get_viewport().get_mouse_position()
+	if not playing or hud.menu_layer.visible or hud.help_layer.visible or match_model.phase == "ended":
+		inspected = {}
+		hud.show_inspection({}, mouse)
+		return
+	var hover := get_inspection_at(mouse)
+	inspected = hover if not hover.is_empty() else _find_inspected_target()
+	hud.show_inspection(hover, mouse)
 
 func _update_preview() -> void:
 	grid.visible = placing_tower and _can_command()
@@ -334,7 +414,7 @@ func _update_hud() -> void:
 	var own_towers := 0
 	for tower in match_model.towers:
 		if tower.side == 0: own_towers += 1
-	hud.update_state({"money": player.money, "ai_money": enemy.money, "health": player.health, "max_health": player.max_health, "enemy_health": enemy.health, "income": player.income, "phase": match_model.phase, "prep_remaining": match_model.prep_remaining, "elapsed": match_model.elapsed, "queue": match_model.queues[0].size(), "units": match_model.troop_counts(0), "ai_units": match_model.troop_counts(1), "towers": own_towers, "ai_towers": match_model.towers.size() - own_towers, "selected": match_model.get_tower(selected), "building": tower_kind if placing_tower else "", "tower_kind": tower_kind, "troop_kind": troop_kind, "count": troop_count, "paused": paused, "speed": speed, "difficulty": difficulty, "stats": profile, "winner": match_model.winner, "abilities": match_model.abilities[0], "research": match_model.research[0], "send_cooldowns": match_model.send_cooldowns[0], "ai_status": match_model.get("ai_status"), "sound": sound_enabled})
+	hud.update_state({"money": player.money, "ai_money": enemy.money, "health": player.health, "max_health": player.max_health, "enemy_health": enemy.health, "enemy_max_health": enemy.max_health, "income": player.income, "phase": match_model.phase, "prep_remaining": match_model.prep_remaining, "elapsed": match_model.elapsed, "queue": match_model.queues[0].size(), "units": match_model.troop_counts(0), "ai_units": match_model.troop_counts(1), "towers": own_towers, "ai_towers": match_model.towers.size() - own_towers, "selected": _entity_info(match_model.get_tower(selected), "tower"), "inspected": inspected, "building": tower_kind if placing_tower else "", "tower_kind": tower_kind, "troop_kind": troop_kind, "paused": paused, "speed": speed, "difficulty": difficulty, "stats": profile, "winner": match_model.winner, "research": match_model.research[0], "ai_status": match_model.get("ai_status"), "sound": sound_enabled})
 
 func _finish_match() -> void:
 	if result_saved: return
@@ -344,23 +424,26 @@ func _finish_match() -> void:
 	profile.matches += 1
 	if result == 0:
 		profile.wins += 1
-		profile.rating += 25
 	elif result == 1:
 		profile.losses += 1
-		profile.rating = maxi(0, profile.rating - 18)
 	else:
 		profile.draws += 1
-		profile.rating = maxi(0, profile.rating - 5)
+	var expected := 1.0 / (1.0 + pow(10.0, float(AI_ELO[difficulty] - profile.elo) / 400.0))
+	var actual := 1.0 if result == 0 else (0.0 if result == 1 else 0.5)
+	profile.elo = maxi(0, roundi(profile.elo + 32.0 * (actual - expected)))
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file: file.store_string(JSON.stringify(profile))
 	_play("end")
-	hud.show_result(result, {"elapsed": match_model.elapsed, "health": match_model.players[0].health, "enemy_health": match_model.players[1].health, "kills": match_model.players[0].kills, "deployed": match_model.players[0].sent, "rating": profile.rating, "stats": profile})
+	hud.show_result(result, {"elapsed": match_model.elapsed, "health": match_model.players[0].health, "enemy_health": match_model.players[1].health, "kills": match_model.players[0].kills, "deployed": match_model.players[0].sent, "elo": profile.elo, "stats": profile})
 	_update_hud()
 
 func _load_profile() -> void:
 	if not FileAccess.file_exists(save_path): return
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if data is Dictionary:
+		# Preserve existing progress when upgrading from the old rating label.
+		if not data.has("elo") and (data.get("rating") is float or data.get("rating") is int):
+			data["elo"] = data.rating
 		for key in profile:
 			if data.get(key) is float or data.get(key) is int: profile[key] = maxi(0, int(data[key]))
 

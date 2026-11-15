@@ -40,9 +40,6 @@ func step(match_state: RefCounted, dt: float) -> void:
 		status = "Reinforcing against your attack"
 		if own.size() < 7 and m.players[1].money >= 110:
 			_build(m, own, "cannon" if incoming > 4 else "sentry")
-		elif incoming > 6: m.use_ability(1, "barrage")
-	if m.players[1].health < 380: m.use_ability(1, "repair")
-	if m.troop_counts(1) >= 5: m.use_ability(1, "rally")
 	if difficulty >= 1 and m.players[1].money > 180:
 		if m.research[1].economy < 2 and m.elapsed < 100:
 			if m.buy_research(1, "economy"): return
@@ -62,7 +59,9 @@ func step(match_state: RefCounted, dt: float) -> void:
 	elif roll < 0.55: kind = "ranger" if difficulty > 0 else "soldier"
 	elif roll < 0.72: kind = "runner"
 	if not m.send_troop(1, kind): m.send_troop(1, "soldier")
-	if difficulty == 2 and m.players[1].money > 80: m.send_troop(1, "soldier", 2)
+	if difficulty == 2 and m.players[1].money > 80:
+		m.send_troop(1, "soldier")
+		m.send_troop(1, "soldier")
 
 func _build(m: RefCounted, own: Array, kind: String) -> bool:
 	for cell in placement_order:

@@ -10,6 +10,12 @@ func check(condition: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
+func tap(game: Node, key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.pressed = true
+	game._unhandled_input(event)
+
 func run_checks() -> void:
 	var game = load("res://scenes/troop/main.tscn").instantiate()
 	root.add_child(game)
@@ -17,62 +23,135 @@ func run_checks() -> void:
 	game.set_process(false)
 	game.sound_enabled = false
 	game.save_path = "res://tests/.validation_profile.json"
-	game.profile = {"wins": 0, "losses": 0, "draws": 0, "rating": 1000, "matches": 0}
-	check(game.has_node("MockBase") and game.has_node("EnemyBase/MockBase2"), "Original base meshes retained")
+	game.profile = {"wins": 0, "losses": 0, "draws": 0, "elo": 1000, "matches": 0}
+	check(game.has_node("MockBase") and game.has_node("EnemyBase/MockBase2"), "Original bases retained")
 	check(game.has_node("CanvasLayer/HUD/BuyTowerButton"), "Original purchase UI retained")
 	check(game.hud.menu_layer.visible and not game.playing, "Menu starts with frozen arena")
+	check(game.hud.sound_button.is_visible_in_tree(), "Sound control visible in menu")
 	game.hud.action.emit("start", {"difficulty": 1})
-	check(game.playing and game.match_model.phase == "prep", "Menu starts a preparation phase")
-	check(game.match_model.players[0].money == 500, "Original starting money retained")
+	game.match_model.ai_enabled = false
+	check(game.playing and game.match_model.phase == "prep", "Menu starts preparation")
+	check(game.match_model.players[0].money == 500, "Original starting funds retained")
+	check(not game.hud.sound_button.is_visible_in_tree(), "Sound control hidden from game page")
+	check(game.hud.menu_layer.is_ancestor_of(game.hud.sound_button), "Sound button belongs to menu")
+	check(game.hud.menu_button.text == "☰", "Menu uses hamburger icon")
+	check(not _has_visible_button(game.hud, "?"), "No help button on game page")
+	check(not _has_visible_button(game.hud, "How to play"), "How to play belongs only to menu")
 	game.hud.buy_button.pressed.emit()
-	check(game.placing_tower, "Buy Tower button enters placement")
-	check(not game.place_tower(Vector2i(2, 1)), "Cannot place in enemy territory")
-	check(not game.place_tower(Vector2i(-2, 0)), "Cannot block route")
-	check(game.place_tower(Vector2i(-3, 1)), "Original grid accepts tower")
+	check(game.placing_tower, "Buy Tower enters placement")
+	check(not game.place_tower(Vector2i(2, 1)), "Enemy territory rejected")
+	check(not game.place_tower(Vector2i(-2, 0)), "Route remains clear")
+	check(game.place_tower(Vector2i(-3, 1)), "Tower placed on original grid")
 	check(game.match_model.players[0].money == 450, "Basic tower costs50")
-	check(game.tower_nodes.size() == 1, "Reusable tower scene is instantiated")
+	check(game.tower_nodes.size() == 1, "Reusable tower scene instantiated")
 	check(not game.place_tower(Vector2i(-3, 1)), "Occupancy enforced")
 	game.hud.action.emit("cancel", null)
 	check(not game.placing_tower, "Cancel exits placement")
 	game.hud.send_button.pressed.emit()
-	check(game.match_model.players[0].money == 440, "Basic troop costs10")
-	check(game.match_model.queues[0].size() == 1, "Troop queued during preparation")
+	game.hud.send_button.pressed.emit()
+	game.hud.send_button.pressed.emit()
+	check(game.match_model.players[0].money == 420, "Each send press charges exactly one troop")
+	check(game.match_model.queues[0].size() == 3, "Rapid repeated sends queue single troops with no cooldown")
+	var troop_types := ["soldier", "runner", "hulk", "sapper", "ranger"]
+	for index in range(5):
+		tap(game, KEY_5 + index)
+		check(game.troop_kind == troop_types[index], "Hotkey %d selects troop type" % (5+index))
+	tap(game, KEY_5)
 	game._action("skip")
 	game._process(0.05)
-	check(game.troop_nodes.size() >= 1, "Reusable troop scene instantiated after preparation")
-	game._set_pause(true)
-	var time: float = game.match_model.elapsed
-	game._process(0.05)
-	check(game.match_model.elapsed == time, "Pause freezes both sides")
-	game._action("resume")
-	game._action("speed")
-	game._process(0.05)
-	check(absf(game.match_model.elapsed - time - 0.1) < 0.0001, "2x speed advances both sides equally")
-	game._action("help_pause", true)
-	game._process(0.05)
-	check(game.paused, "Help pauses the opponent too")
-	game._action("help_pause", false)
-	check(not game.paused, "Closing help restores play")
+	check(game.troop_nodes.size() >= 1, "Paid troops deploy into reusable scenes")
+	var before_sent: int = game.match_model.players[0].sent
+	game._send()
+	game._send()
+	check(game.match_model.players[0].sent == before_sent + 2, "Combat also permits immediate repeated sends")
 	game.selected = game.match_model.towers[0].id
 	game._action("upgrade")
-	check(game.match_model.get_tower(game.selected).level == 2, "Upgrade through HUD action")
+	check(game.match_model.get_tower(game.selected).level == 2, "Upgrade from HUD action")
+	game._action("research", "fortify")
+	game._update_hud()
+	check(not game.hud.player_bar.show_percentage and not game.hud.enemy_bar.show_percentage, "Base bars hide percentage text")
+	check(_has_text(game.hud, "500 / 500"), "Base health displayed as remaining and maximum HP")
+	game._set_pause(true)
+	game._update_hud()
+	var time: float = game.match_model.elapsed
+	var money: float = game.match_model.players[0].money
+	game._process(0.05)
+	check(game.match_model.elapsed == time and game.match_model.players[0].money == money, "Pause freezes world and income")
+	check(not game.hud.menu_layer.visible and not game.hud.help_layer.visible, "Pause opens no menu or help overlay")
+	check(game.hud.pause_button.text.contains("▶"), "Pause icon becomes play triangle")
+	var tower: Dictionary = game.match_model.towers[0]
+	var tower_mouse: Vector2 = game.camera.unproject_position(tower.position)
+	var info: Dictionary = game.get_inspection_at(tower_mouse)
+	check(info.get("entity_type") == "tower" and info.get("id") == tower.id, "Projected tower is hover-inspectable")
+	check(absf(float(info.get("damage", 0)) - 19.8) < 0.001, "Tower hover damage includes upgrades and fortify research")
+	game._update_inspection(tower_mouse)
+	check(not game.inspected.is_empty() and game.match_model.elapsed == time, "Paused hover inspection changes without advancing battle")
+	game.match_model.buy_research(1, "army")
+	game.match_model._spawn(1, "ranger")
+	var enemy: Dictionary = game.match_model.troops[-1]
+	enemy.position = Vector3(6, 0.5, 0.9)
+	enemy.hp -= 13
+	game._sync_actors()
+	var enemy_mouse: Vector2 = game.camera.unproject_position(enemy.position)
+	info = game.get_inspection_at(enemy_mouse)
+	check(info.get("entity_type") == "troop" and info.get("side") == 1, "Enemy troop can be hover-inspected")
+	check(absf(float(info.get("hp", 0)) - enemy.hp) < 0.001, "Enemy hover reports remaining health")
+	check(absf(float(info.get("damage", 0)) - enemy.damage) < 0.001, "Enemy hover reports effective attack damage")
+	game._update_inspection(enemy_mouse)
+	check(game.inspected.get("id") == enemy.id, "Hover moves between units while paused")
+	check(game.match_model.elapsed == time, "Inspecting enemy leaves simulation frozen")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = enemy_mouse
+	game._unhandled_input(click)
+	check(game.inspected_target == enemy.id and game.inspected_type == "troop", "Enemy troop click remains inspectable while paused")
+	game._update_inspection(Vector2(20, 300))
+	game._update_hud()
+	check(game.hud.detail_label.text.contains("Enemy") and game.hud.detail_stats.text.contains("Damage"), "Clicked enemy keeps health and damage in details after pointer leaves")
+	check(game.match_model.elapsed == time, "Paused enemy click does not advance world")
+	game._action("cancel")
+	game._update_inspection(Vector2(20, 300))
+	check(game.inspected.is_empty(), "Leaving actors clears hover inspection")
+	var snapshots := [game.match_model.players.duplicate(true), game.match_model.troops.duplicate(true)]
+	for key in [KEY_Q, KEY_W, KEY_E]: tap(game, key)
+	check(snapshots[0] == game.match_model.players and snapshots[1] == game.match_model.troops, "QWE do not activate removed abilities")
+	game._action("resume")
+	game._update_hud()
+	check(not game.paused and not game.hud.pause_button.text.contains("▶"), "Resume restores pause-bars icon")
+	snapshots = [game.match_model.players.duplicate(true), game.match_model.troops.duplicate(true)]
+	for key in [KEY_Q, KEY_W, KEY_E]: tap(game, key)
+	check(snapshots[0] == game.match_model.players and snapshots[1] == game.match_model.troops, "QWE have no effect in active battle")
+	game._action("speed")
+	time = game.match_model.elapsed
+	game._process(0.05)
+	check(absf(game.match_model.elapsed - time - 0.1) < 0.0001, "2x speed advances both sides equally")
+	game._action("menu")
+	time = game.match_model.elapsed
+	game._process(0.05)
+	check(game.hud.menu_layer.visible and game.match_model.elapsed == time, "Hamburger menu freezes current match")
+	check(game.hud.sound_button.is_visible_in_tree(), "Sound available inside match menu")
+	game._action("resume")
+	check(not game.hud.menu_layer.visible and game.playing, "Resume preserves existing match")
+	game.selected = tower.id
 	game._action("target")
 	game._action("sell")
-	check(game.match_model.get_tower(1).is_empty() and game.selected == -1, "Selling updates scene and selection")
-	for i in range(100):
-		game._process(0.05)
-		if i % 20 == 0: await process_frame
-	check(game.match_model.players[1].spent > 0, "AI buys units from its budget")
+	check(game.match_model.get_tower(tower.id).is_empty() and game.selected == -1, "Sell clears scene selection")
 	game.match_model.phase = "ended"
 	game.match_model.winner = 0
 	game._finish_match()
-	check(game.profile.wins == 1 and game.profile.rating == 1025, "Victory updates local record")
-	check(game.hud.result_layer.visible, "End of duel presents results")
+	check(game.profile.wins == 1 and game.profile.elo == 1016, "Equal-rated win uses ELO expected-score update")
+	check(game.hud.result_layer.visible and _has_text(game.hud.result_layer, "ELO"), "Result shows ELO")
 	game.profile.wins = 0
 	game._load_profile()
-	check(game.profile.wins == 1, "Local profile persists and reloads")
+	check(game.profile.wins == 1 and game.profile.elo == 1016, "ELO profile persists and reloads")
 	game._finish_match()
-	check(game.profile.matches == 1, "Result recorded once")
+	check(game.profile.matches == 1, "Match result recorded once")
+	var file := FileAccess.open(game.save_path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"wins":2,"losses":1,"draws":0,"rating":1240,"matches":3}))
+	file.close()
+	game._load_profile()
+	check(game.profile.elo == 1240 and game.profile.wins == 2, "Legacy saved rating migrates to ELO")
 	game._action("restart")
 	check(game.match_model.phase == "prep" and game.tower_nodes.is_empty() and game.troop_nodes.is_empty(), "Restart resets battle actors")
 	check(not game.paused and game.speed == 1 and not game.hud.result_layer, "Restart clears overlays and speed")
@@ -81,3 +160,15 @@ func run_checks() -> void:
 	await process_frame
 	print("Scene integration: ", checks, " checks / ", failures, " failures")
 	quit(0 if failures == 0 else 1)
+
+func _has_text(node: Node, text: String) -> bool:
+	if node is Label and node.text.contains(text): return true
+	for child in node.get_children():
+		if _has_text(child, text): return true
+	return false
+
+func _has_visible_button(node: Node, text: String) -> bool:
+	if node is Button and node.is_visible_in_tree() and node.text == text: return true
+	for child in node.get_children():
+		if _has_visible_button(child, text): return true
+	return false

@@ -1,96 +1,91 @@
 # FRONTLINE: DUEL
 
-A player-versus-AI expansion of the team's original Godot prototype. Keep the original gray battlefield, opposing bases, block-shaped troops and towers, and **Buy Tower / Send Troop** purchasing loop. Both combatants spend money on their own defenses and attacking army.
+A player-versus-AI expansion of the team's original Godot prototype. The gray battlefield, opposing bases, block-shaped units, and **Buy Tower / Send Troop** controls remain the foundation. Both combatants spend the same currency on defending their territory and attacking the opposing base.
 
 ## Play
 
-Open `project.godot` in Godot 4.7.2 and press **F5**. Choose Recruit, Regular, or Veteran difficulty and start a duel. This version runs offline against an AI opponent. Its saved rating is a local progression record, not an online matchmaking rating.
+Reopen `project.godot` in Godot 4.7.2 and press **F5**. Choose Recruit, Regular, or Veteran difficulty from the menu, then start a duel. Both sides begin with **$500** and **500 HP**. You control the left territory; the AI controls the right.
 
-Both sides start with **$500** and **500 base health**. You control the left side; the AI controls the right. Spend the opening **25 seconds** placing towers or purchasing an opening troop queue. Press **Space** or **Ready** to end preparation early.
+Use the opening **25 seconds** to place towers and purchase troops for your opening attack. Press **Space** or **Ready** to end preparation early. During battle, each side earns **$8 per second** before research bonuses. Defeated troops pay bounties, and damaging or destroying enemy towers also earns money.
 
-During battle, both sides earn **$8 per second** before research bonuses. Defeated enemies provide bounties; damaging and destroying opposing towers also earns money. Choose when to fortify your side and when to invest in pressure across the battlefield.
-
-Destroy the enemy base to win. After three battle minutes, sudden death doubles income and reduces each base to at most 150 health. After another minute, the side with more health wins; equal health is a draw. Extended inactivity with no remaining troops or pending deployments can also trigger a ceasefire draw.
+Destroy the opposing base to win. There is no sudden death, health reduction, or time-limit tiebreaker: the fight continues until a base reaches zero HP. Both base bars display remaining and maximum health as numbers.
 
 ## Towers
 
-Choose a tower and press **Buy Tower**, then click an empty grid position in your half. The placement preview snaps to the original two-unit grid: green means valid; red means blocked. Keep the central route open. Building mode remains active while you can afford another tower; **Esc**, right click or **Cancel** ends it.
+Choose a tower, press **Buy Tower** or **B**, then click an empty position in your half. The preview snaps to the original two-unit grid: green means valid; red means blocked. Keep the central route clear. Building mode remains active while you can afford another tower. **Esc**, right click, or **Cancel** exits placement.
 
 | Tower | Cost | Role |
 | --- | --- | --- |
-| Tower | $50 | The original rectangular tower; reliable single-target fire |
-| Cannon | $100 | Explosive damage against groups |
-| Frost Tower | $80 | Slows an enemy so other towers have more time to attack |
+| Tower | $50 | The original rectangular tower; dependable single-target fire |
+| Cannon | $100 | Explosive area damage |
+| Frost Tower | $80 | Slows a target for nearby defenses |
 | Longbow | $130 | Long-range, high-damage fire |
 
-Click a friendly tower to inspect its health and combat statistics. Upgrade through three levels, cycle First / Strongest / Nearest target priorities, or sell it for 70% of its total investment. Troops can destroy towers, so support valuable defenses instead of treating them as permanent obstacles.
+Click a friendly tower to upgrade it through three levels, cycle First / Strongest / Nearest targeting, or sell it for 70% of its total investment. Enemy troops can damage and destroy towers.
 
 ## Troops
 
-Choose a troop type and a squad size of **1, 3 or 5**, then press **Send Troop**. The price shown is the cost of the entire squad. Purchases during preparation wait in a queue; during battle, the queue deploys units at regular intervals. A maximum of 30 pending deployments and 60 active-plus-pending troops per side keeps battles manageable.
+Choose a troop type with its button or **5-9**, then press **Send Troop** or **T**. Every press purchases **exactly one troop**. There is **no purchase cooldown**: repeat presses send more units as long as you have enough money and deployment capacity.
 
-| Troop | Cost per unit | Role |
-| --- | --- | --- |
-| Troop | $10 | The original cube troop; inexpensive front-line pressure |
-| Runner | $18 | Fast movement and attack speed, but low health |
-| Guardian | $45 | A durable front line for a mixed attacking army |
-| Sapper | $35 | Prioritizes enemy towers and deals triple structure damage |
-| Ranger | $30 | Ranged support that benefits from a Guardian ahead of it |
+Purchases during preparation wait until battle starts. During battle, a unit enters immediately when a formation slot is available; otherwise it waits in the paid deployment queue until there is space. There is no artificial deployment timer. The queue is limited to 30 pending units, with at most 60 active-plus-pending units per side.
 
-Troops follow the straight route toward the opposing base, fighting opposing troops and nearby structures along the way. The bases provide a modest defensive attack. Regular troops have a 0.55-second purchase cooldown during battle; other types have a 1.2-second cooldown. Switching types allows you to assemble mixed squads.
+| Key | Troop | Cost | Role |
+| --- | --- | --- | --- |
+| 5 | Troop | $10 | The original inexpensive cube fighter |
+| 6 | Runner | $18 | Fast movement and attacks, with low health |
+| 7 | Guardian | $45 | A durable front line |
+| 8 | Sapper | $35 | Prioritizes towers and deals triple structure damage |
+| 9 | Ranger | $30 | Ranged support behind the front line |
 
-## Research and abilities
+Troops use the same straight route in small formations, fighting opposing troops and nearby structures on the way to the base. Bases have a modest defensive attack. The troop selection area displays health and damage information alongside its purchase controls.
 
-Research lasts for the current match and has three levels. **Economy** adds $3 income per second per level. **Army** adds 15% health and damage per level to newly deployed troops. **Fortify** adds 20% tower health and 10% tower damage per level. Research prices increase after each level.
+## Inspection and pause
 
-Both sides can use the same support abilities:
+Hover over any tower or troop on either side to see its **remaining health, maximum health, and attack damage**. Additional attack information appears where applicable. Inspection continues to update when the game is paused.
 
-| Ability | Effect | Recharge |
-| --- | --- | --- |
-| Rally [Q] | Friendly troops move and attack 35% faster for eight seconds | 45 seconds |
-| Barrage [W] | Automatically deals 65 damage to an enemy troop cluster near your base | 55 seconds |
-| Repair [E] | Restores up to 90 base health and 35 health to every friendly tower | 65 seconds |
+The **pause icon** (two vertical bars) freezes both armies, income, projectiles, and AI decisions without opening a popup. It changes into a **play triangle** while paused. Press it again, or use **P** or **Space**, to resume.
 
-Abilities activate during battle or sudden death. Unavailable or recharging abilities are disabled; hover a control for its exact description. Pause freezes both sides, including income, cooldowns and AI decisions. Simulation speed also affects cooldown recharge.
+The **hamburger icon** opens the menu and freezes the match. Sound and How to Play controls are available only in that menu. Resume returns to the existing match. Restarting begins a fresh duel.
+
+## Research
+
+Research lasts for the current match and has three levels. **Economy** adds $3 income per second per level. **Army** adds 15% health and damage per level to newly deployed troops. **Fortify** adds 20% tower health and 10% tower damage per level. Prices increase with each research level.
+
+## ELO
+
+Wins, losses, draws, and ELO are saved on this computer. A match updates ELO using a K-factor of 32 against the selected AI opponent's rating: Recruit **800**, Regular **1000**, and Veteran **1200**. An equal-rated win adds 16 points. Existing saved ratings migrate to ELO automatically. This offline build does not connect to online matchmaking or public leaderboards.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
 | 1-4 | Select a tower type |
+| 5-9 | Select a troop type |
 | B | Begin placing the selected tower |
-| T | Send the selected troop squad |
-| Left click | Place a tower or inspect a friendly tower |
-| Right click / Esc | Cancel building or clear selection |
-| U | Upgrade the selected tower |
-| Delete | Sell the selected tower |
-| Q / W / E | Rally / Barrage / Repair |
+| T | Send one selected troop |
+| Left click | Place a tower or inspect a unit |
+| Hover | Show health and attack information, including while paused |
+| Right click / Esc | Cancel placement or clear selection |
+| U | Upgrade the selected friendly tower |
+| Delete | Sell the selected friendly tower |
 | Space | End preparation early; pause or resume during battle |
 | P | Pause or resume |
-| Esc | Pause when there is no active placement or tower selection |
+| Esc | Pause when no placement or selection is active |
 | F | Cycle simulation speed |
-
-Use the top controls for sound, help, pause and the main menu. Restarting begins a fresh match. Local wins, losses, draws and rating are saved on this computer.
-
-## AI opponent
-
-The AI uses the same prices, income, unit statistics, abilities and purchasing rules as you. Difficulty changes decision frequency and strategy. It builds defenses, prepares an opening squad, responds to incoming attacks, invests in research and upgrades, and sends mixed attacks. Sappers can appear when it detects a strong tower defense. There are no free enemy waves or survival-wave victory conditions.
 
 ## Project organization
 
-The original scene locations remain under `scenes/`. `game/duel_rules.gd` defines shared prices and statistics, `game/duel_match.gd` coordinates authoritative match rules, and `game/duel_ai.gd` makes purchases through those same rules. `scenes/ui/duel_hud.gd` extends the original HUD controls for both offense and defense.
-
-The proposal and midpoint report guide this expansion. Online multiplayer, friend invitations and public ranking services are future work; this build focuses on the requested offline player-versus-AI match.
+The original scene locations remain under `scenes/`. Shared prices and statistics are in `game/duel_rules.gd`, match rules in `game/duel_match.gd`, and AI purchase decisions in `game/duel_ai.gd`. The controller is `scenes/troop/duel_main.gd`; the expanded original controls are in `scenes/ui/duel_hud.gd`.
 
 ## Validation
 
-Run these from the project folder using your Godot executable in place of `godot`:
+Run these from the project folder, replacing `godot` with your Godot executable:
 
 ```text
 godot --headless --path . --script res://tests/duel_rules_test.gd
 godot --headless --path . --script res://tests/duel_scene_test.gd
 ```
 
-The rules test covers purchases, combat, economy, fair AI decisions, formation spacing and match endings. The scene test checks the original purchase controls, scene instantiation, placement, pause, restart and an isolated save-file round trip. It leaves the real player profile unchanged.
+The rules test covers purchases, combat, economy, AI fairness, formations, and the absence of timed match endings. The scene test covers purchase controls, hotkeys, paused inspection, numeric health displays, ELO, save migration, and restart. It uses an isolated save file and leaves the real profile unchanged.
 
-`godot --path . --script res://tests/duel_visual_capture.gd` optionally renders menu and battle screenshots into the project folder.
+For an optional rendered check, run `godot --path . --script res://tests/duel_visual_capture.gd`. It creates menu, battle, and paused-inspection PNGs in the project folder.

@@ -18,11 +18,6 @@ const RESEARCH: Dictionary = {
 	"army": {"name": "Army", "description": "+15% troop health and damage each level.", "cost": 90},
 	"fortify": {"name": "Fortify", "description": "+20% tower health and +10% tower damage each level.", "cost": 90}
 }
-const ABILITIES: Dictionary = {
-	"rally": {"name": "Rally", "description": "Your troops attack and move 35% faster for 8 seconds.", "cooldown": 45.0},
-	"barrage": {"name": "Barrage", "description": "Hits the enemy cluster nearest your base for 65 damage.", "cooldown": 55.0},
-	"repair": {"name": "Repair", "description": "Restores 90 base health and 35 health to each friendly tower.", "cooldown": 65.0}
-}
 const DIFFICULTIES: Array = ["Recruit", "Regular", "Veteran"]
 const TARGETS: Array = ["First", "Strongest", "Nearest"]
 

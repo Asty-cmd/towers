@@ -17,9 +17,10 @@ func _initialize() -> void:
 	check(m.buy_tower(1,"sentry",Vector2i(3,1)) and m.players[1].money == 450, "AI pays same tower price")
 	check(m.send_troop(0,"soldier") and m.players[0].money == 440, "original $10 troop purchases")
 	check(m.queues[0].size() == 1 and m.troops.is_empty(), "preparation queues paid troops")
-	check(m.send_troop(0,"soldier",3) and m.players[0].money == 410, "batch orders charge each unit")
+	check(not m.send_troop(0,"soldier",3) and m.players[0].money == 440 and m.queues[0].size() == 1, "batch orders are rejected without charge")
+	check(m.send_troop(0,"soldier") and m.send_troop(0,"soldier") and m.players[0].money == 420, "successive one-troop purchases have no cooldown")
 	m.players[0].money = 9
-	check(not m.send_troop(0,"soldier") and m.queues[0].size() == 4, "insufficient funds do not create units")
+	check(not m.send_troop(0,"soldier") and m.queues[0].size() == 3, "insufficient funds do not create units")
 	m.players[0].money = 1000
 	var id: int = m.towers[0].id
 	var paid: float = m.players[0].money
@@ -49,21 +50,9 @@ func _initialize() -> void:
 	x = enemy.position.x
 	m.step(0.1)
 	check(enemy.position.x < x, "AI troops advance toward player base")
-	check(m.use_ability(0,"rally") and m.abilities[0].rally == 45, "rally starts normal cooldown")
-	check(not m.use_ability(0,"rally"), "cooldown prevents immediate reuse")
-	m.players[0].health = 400
-	check(m.use_ability(0,"repair") and m.players[0].health == 490, "repair restores90 health")
-	m.abilities[0].repair = 0
-	m.use_ability(0,"repair")
-	check(m.players[0].health == 500, "repair cannot exceed base maximum")
-	m.abilities[0].repair = 0
-	check(not m.use_ability(0,"repair") and m.abilities[0].repair == 0, "full health repair not consumed")
-	check(m.use_ability(0,"barrage") and m.abilities[0].barrage == 55, "barrage damages an enemy cluster")
-	check(m.troop_counts(1) == 0, "barrage removes low health enemies")
 	paid = m.players[0].money
 	m.step(1.0)
 	check(m.players[0].money >= paid+10.99, "continuous income accrues during battle")
-	check(m.abilities[0].rally < 45, "ability cooldown decreases with simulation time")
 	# All troop and tower varieties operate in a finite, complete combat match.
 	for kind: String in Rules.TROOPS:
 		var stats: Dictionary = Rules.troop_stats(kind)
@@ -98,25 +87,18 @@ func _initialize() -> void:
 	check(not m.send_troop(0,"soldier") and not m.buy_tower(0,"sentry",Vector2i(-3,1)), "ended match rejects purchases")
 	m = fresh()
 	m.skip_prep()
-	m.elapsed = 179.95
-	m._last_deployment = 179.95
-	m.step(0.1)
-	check(m.phase == "overtime" and m.players[0].health == 150 and m.players[1].health == 150, "sudden death lowers both bases equally")
-	paid = m.players[0].money
-	m.step(1)
-	check(absf(m.players[0].money-paid-16)<0.001, "overtime doubles income")
-	m.players[0].health = 140
-	m.overtime_remaining = 0.01
-	m.step(0.05)
-	check(m.phase == "ended" and m.winner == 1, "overtime health tiebreak resolves match")
-	m = fresh()
-	m.skip_prep()
-	m.elapsed = 61
-	m.step(0.1)
-	check(m.phase == "ended" and m.winner == 2, "mutual inactivity produces ceasefire draw")
+	m.players[0].health = 300
+	m.players[1].health = 450
+	for checkpoint in [180.0, 240.0, 600.0]:
+		m.step(checkpoint - m.elapsed + 0.05)
+		check(m.phase == "battle" and m.winner == -1, "no automatic match end after " + str(checkpoint) + " seconds")
+		check(m.players[0].health == 300 and m.players[1].health == 450, "elapsed time never reduces base health")
+		paid = m.players[0].money
+		m.step(1)
+		check(absf(m.players[0].money - paid - 8) < 0.001, "income stays normal beyond old time limit")
 	m = fresh()
 	m.players[0].money = 10000
-	for index in range(6): m.send_troop(0,"soldier",5)
+	for index in range(30): m.send_troop(0,"soldier")
 	check(m.queues[0].size() == 30 and not m.send_troop(0,"soldier"), "deployment queue bounded at30")
 	# The AI buys both kinds of unit; it cannot obtain free initial defenses.
 	m = Match.new(1,42)
@@ -129,6 +111,7 @@ func _initialize() -> void:
 		if m.phase == "ended": break
 	check(m.phase == "ended" and m.winner == 1, "AI attacks and defeats an undefended base")
 	check(m.towers.size() <= 36 and m.troops.size() <= 120, "match entity counts remain bounded")
+	_sending_tests()
 	_formation_tests()
 	_strategy_test()
 	print("DUEL RULES: ", "PASS" if failures == 0 else "FAIL", " (", checks, " checks, ", failures, " failures)")
@@ -138,6 +121,17 @@ func fresh() -> RefCounted:
 	var m = Match.new(1,42)
 	m.ai_enabled = false
 	return m
+
+func _sending_tests() -> void:
+	for side in range(2):
+		var m = fresh()
+		m.skip_prep()
+		for index in range(3):
+			check(m.send_troop(side,"soldier"), "same-kind orders accepted immediately for side " + str(side))
+		check(m.troop_counts(side) == 3 and m.queues[side].is_empty(), "available formation slots enter immediately without deployment cooldown")
+		check(m.players[side].money == 470, "each immediate order charges exactly one troop")
+		check(m.send_troop(side,"soldier") and m.queues[side].size() == 1, "blocked entry queues paid troop without blocking orders")
+		check(m.players[side].money == 460 and m.players[side].sent == 4, "queued troop still charges one price and one sent count")
 
 func _formation_tests() -> void:
 	var m = fresh()
@@ -172,22 +166,19 @@ func _formation_tests() -> void:
 func _strategy_test() -> void:
 	var m = Match.new(1,42)
 	m.buy_research(0,"army")
-	m.send_troop(0,"hulk",3)
-	m.send_troop(0,"sapper",4)
-	m.send_troop(0,"ranger",3)
-	m.send_troop(0,"soldier",4)
+	for index in range(3): m.send_troop(0,"hulk")
+	for index in range(4): m.send_troop(0,"sapper")
+	for index in range(3): m.send_troop(0,"ranger")
+	for index in range(4): m.send_troop(0,"soldier")
 	var purchase_timer := 0.0
 	var order := ["hulk","sapper","ranger","soldier","soldier"]
 	var next := 0
 	for frame in range(2700):
-		if m.phase in ["battle","overtime"]:
+		if m.phase == "battle":
 			purchase_timer -= 0.1
 			if purchase_timer <= 0 and m.send_troop(0,order[next]):
 				purchase_timer = 0.7
 				next = (next+1)%order.size()
-			if m.troop_counts(0) >= 6: m.use_ability(0,"rally")
-			if m.troop_counts(1) >= 3: m.use_ability(0,"barrage")
-			if m.players[0].health <= 410: m.use_ability(0,"repair")
 		m.step(0.1)
 		m.events.clear()
 		if m.phase == "ended": break

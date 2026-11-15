@@ -17,19 +17,14 @@ func capture() -> void:
 	game.place_tower(Vector2i(-4,-2))
 	game.tower_kind = "frost"
 	game.place_tower(Vector2i(-2,-1))
-	game.match_model.send_troop(0,"hulk",2)
-	game.match_model.send_troop(0,"soldier",5)
-	game.match_model.send_troop(0,"ranger",2)
-	for i in range(500):
+	for i in range(2): game.match_model.send_troop(0,"hulk")
+	for i in range(5): game.match_model.send_troop(0,"soldier")
+	for i in range(2): game.match_model.send_troop(0,"ranger")
+	for i in range(670):
 		game.match_model.step(0.05)
 		game._consume_events()
 		game.effects.advance(0.05)
 		if i % 50 == 0: await process_frame
-	for i in range(170):
-		game.match_model.step(0.05)
-		game._consume_events()
-		game.effects.advance(0.05)
-		if i % 30 == 0: await process_frame
 	game._sync_actors()
 	game.tower_kind = "sentry"
 	game._update_hud()
@@ -37,6 +32,24 @@ func capture() -> void:
 	for i in range(3): await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://duel-battle.png")
+	game._set_pause(true)
+	game._update_hud()
+	var target: Dictionary = {}
+	for troop in game.match_model.troops:
+		if troop.side == 1:
+			target = troop
+			break
+	if target.is_empty():
+		game.match_model._spawn(1, "ranger")
+		target = game.match_model.troops[-1]
+		target.position = Vector3(5, 0.5, 0.9)
+		target.hp -= 10
+		game._sync_actors()
+	var mouse: Vector2 = game.camera.unproject_position(target.position)
+	game._update_inspection(mouse)
+	for i in range(3): await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://duel-paused-inspection.png")
 	game.queue_free()
 	await process_frame
 	quit()

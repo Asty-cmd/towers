@@ -6,25 +6,19 @@ var players: Array = []
 var towers: Array = []
 var troops: Array = []
 var queues: Array = [[], []]
-var abilities: Array = [{"rally": 0.0, "barrage": 0.0, "repair": 0.0}, {"rally": 0.0, "barrage": 0.0, "repair": 0.0}]
 var research: Array = [{"economy": 0, "army": 0, "fortify": 0}, {"economy": 0, "army": 0, "fortify": 0}]
-var send_cooldowns: Array = [{}, {}]
 var events: Array = []
 var phase := "prep"
 var winner := -1
 var prep_remaining := 25.0
 var elapsed := 0.0
-var overtime_remaining := 60.0
 var ai_status := "Preparing defenses"
 var ai_enabled := true
 var last_error := ""
 var difficulty := 1
 var ai: RefCounted
 var _id := 0
-var _spawn_timers: Array[float] = [0.0, 0.0]
 var _base_timers: Array[float] = [0.0, 0.0]
-var _rally_timers: Array[float] = [0.0, 0.0]
-var _last_deployment := 0.0
 var _spawn_columns: Array[int] = [0, 0]
 const FORMATION_OFFSETS: Array[float] = [0.0, -0.9, 0.9]
 
@@ -32,7 +26,6 @@ func _init(mode: int = 1, seed_value: int = 42) -> void:
 	difficulty = clampi(mode, 0, 2)
 	for side in range(2):
 		players.append({"money": 500.0, "health": 500.0, "max_health": 500.0, "income": 8.0, "kills": 0, "sent": 0, "damage": 0.0, "spent": 0.0, "built": 0})
-		for kind in Rules.TROOPS: send_cooldowns[side][kind] = 0.0
 	ai = Brain.new(difficulty, seed_value)
 
 func can_build(side: int, cell: Vector2i) -> bool:
@@ -57,16 +50,19 @@ func buy_tower(side: int, kind: String, cell: Vector2i) -> bool:
 	return true
 
 func send_troop(side: int, kind: String, count: int = 1) -> bool:
-	if side not in [0, 1] or phase == "ended" or not Rules.TROOPS.has(kind) or count < 1 or count > 5: return _fail("Invalid troop order.")
-	if queues[side].size() + count > 30 or troop_counts(side) + queues[side].size() + count > 60: return _fail("Deployment queue full. Let your troops advance.")
-	if phase != "prep" and send_cooldowns[side][kind] > 0: return _fail("That troop is still preparing. Try a different unit.")
-	var cost: int = int(Rules.TROOPS[kind].cost) * count
-	if not _pay(side, cost): return false
-	for index in range(count): queues[side].append(kind)
-	players[side].sent += count
-	_last_deployment = elapsed
-	if phase != "prep": send_cooldowns[side][kind] = 0.55 if kind == "soldier" else 1.2
+	# One purchase means one troop. Formation spacing can delay entry, never buying.
+	if side not in [0, 1] or phase == "ended" or not Rules.TROOPS.has(kind) or count != 1: return _fail("Order one troop at a time.")
+	if queues[side].size() >= 30 or troop_counts(side) + queues[side].size() >= 60: return _fail("Deployment queue full. Let your troops advance.")
+	if not _pay(side, int(Rules.TROOPS[kind].cost)): return false
+	queues[side].append(kind)
+	players[side].sent += 1
+	if phase == "battle": _deploy_waiting(side)
 	return true
+
+func _deploy_waiting(side: int) -> void:
+	while not queues[side].is_empty() and troop_counts(side) < 60:
+		if not _spawn(side, str(queues[side].front())): break
+		queues[side].pop_front()
 
 func get_tower(id: int) -> Dictionary:
 	for tower in towers:
@@ -120,38 +116,6 @@ func buy_research(side: int, kind: String) -> bool:
 	_event({"type": "message", "text": "%s research upgraded" % Rules.RESEARCH[kind].name, "side": side})
 	return true
 
-func use_ability(side: int, kind: String) -> bool:
-	if side not in [0,1] or phase not in ["battle", "overtime"] or not Rules.ABILITIES.has(kind) or abilities[side][kind] > 0: return _fail("Ability unavailable or recharging.")
-	match kind:
-		"rally":
-			if troop_counts(side) == 0: return _fail("Deploy troops before rallying them.")
-			_rally_timers[side] = 8.0
-		"barrage":
-			var target: Dictionary = {}
-			var nearest := INF
-			var base_x := -18.0 if side == 0 else 18.0
-			for troop in troops:
-				var distance: float = absf(troop.position.x - base_x)
-				if troop.side != side and distance < nearest:
-					nearest = distance
-					target = troop
-			if target.is_empty(): return _fail("No enemy troops to bombard.")
-			var impact: Vector3 = target.position
-			_event({"type": "explosion", "from": impact + Vector3.UP * 12, "to": impact, "side": side})
-			for troop in troops.duplicate():
-				if troop.side != side and _distance(troop.position, impact) < 4.0: _damage_troop(troop, 65.0, side)
-		"repair":
-			var useful: bool = players[side].health < players[side].max_health
-			for tower in towers:
-				if tower.side == side and tower.hp < tower.max_hp: useful = true
-			if not useful: return _fail("Your defenses are already at full health.")
-			players[side].health = minf(players[side].max_health, players[side].health + 90.0)
-			for tower in towers:
-				if tower.side == side: tower.hp = minf(tower.max_hp, tower.hp + 35.0)
-	abilities[side][kind] = Rules.ABILITIES[kind].cooldown
-	_event({"type": "ability", "text": Rules.ABILITIES[kind].name, "side": side, "to": Vector3(-18 if side == 0 else 18, 1, 0)})
-	return true
-
 func skip_prep() -> void:
 	if phase != "prep": return
 	prep_remaining = 0.0
@@ -168,10 +132,6 @@ func step(dt: float) -> void:
 		remaining -= tick
 
 func _tick(dt: float) -> void:
-	for side in range(2):
-		for kind in send_cooldowns[side]: send_cooldowns[side][kind] = maxf(0.0, send_cooldowns[side][kind] - dt)
-		for kind in abilities[side]: abilities[side][kind] = maxf(0.0, abilities[side][kind] - dt)
-		_rally_timers[side] = maxf(0.0, _rally_timers[side] - dt)
 	if ai_enabled:
 		ai.step(self, dt)
 		ai_status = ai.status
@@ -181,28 +141,14 @@ func _tick(dt: float) -> void:
 		return
 	elapsed += dt
 	for side in range(2):
-		players[side].money = minf(9999.0, players[side].money + players[side].income * dt * (2.0 if phase == "overtime" else 1.0))
-		_spawn_timers[side] -= dt
-		if _spawn_timers[side] <= 0 and not queues[side].is_empty() and troop_counts(side) < 60:
-			if _spawn(side, str(queues[side].front())):
-				queues[side].pop_front()
-				_spawn_timers[side] = 0.4
+		players[side].money = minf(9999.0, players[side].money + players[side].income * dt)
+		_deploy_waiting(side)
 	_update_towers(dt)
 	_update_troops(dt)
 	_update_bases(dt)
 	if players[0].health <= 0 or players[1].health <= 0:
 		_finish(2 if players[0].health <= 0 and players[1].health <= 0 else (1 if players[0].health <= 0 else 0))
 		return
-	if elapsed >= 180.0 and phase == "battle":
-		phase = "overtime"
-		for side in range(2): players[side].health = minf(150.0, players[side].health)
-		_event({"type": "message", "text": "SUDDEN DEATH - double income, bases reduced to 150 HP", "side": -1})
-	if phase == "overtime":
-		overtime_remaining -= dt
-		if overtime_remaining <= 0:
-			_finish(2 if is_equal_approx(players[0].health, players[1].health) else (0 if players[0].health > players[1].health else 1))
-	if elapsed > 60 and elapsed - _last_deployment > 45 and troops.is_empty() and queues[0].is_empty() and queues[1].is_empty():
-		_finish(2)
 
 func _spawn(side: int, kind: String) -> bool:
 	# Three small formation offsets share the original straight route. Keep a
@@ -271,8 +217,7 @@ func _update_troops(dt: float) -> void:
 		if troop.hp <= 0: continue
 		var stats: Dictionary = Rules.TROOPS[troop.kind]
 		var side: int = troop.side
-		var rally := 1.35 if _rally_timers[side] > 0 else 1.0
-		troop.cooldown = maxf(0.0, troop.cooldown - dt * rally)
+		troop.cooldown = maxf(0.0, troop.cooldown - dt)
 		troop.slow = maxf(0.0, troop.slow - dt)
 		var target: Dictionary = {}
 		var target_type := ""
@@ -304,7 +249,7 @@ func _update_troops(dt: float) -> void:
 			target_type = "base"
 		if target_type.is_empty():
 			var slow: float = troop.slow_factor if troop.slow > 0 else 1.0
-			_advance_troop(troop, troop.speed * dt * rally * slow)
+			_advance_troop(troop, troop.speed * dt * slow)
 			continue
 		if troop.cooldown > 0: continue
 		troop.cooldown = stats.interval
@@ -392,4 +337,4 @@ func _finish(result: int) -> void:
 	if phase == "ended": return
 	phase = "ended"
 	winner = result
-	_event({"type": "ended", "text": "Ceasefire / draw" if result == 2 else ("Victory" if result == 0 else "Defeat"), "side": result})
+	_event({"type": "ended", "text": "Draw" if result == 2 else ("Victory" if result == 0 else "Defeat"), "side": result})

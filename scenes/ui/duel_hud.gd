@@ -15,7 +15,6 @@ var state: Dictionary = {}
 var tower_buttons: Dictionary = {}
 var troop_buttons: Dictionary = {}
 var research_buttons: Dictionary = {}
-var ability_buttons: Dictionary = {}
 var player_bar: ProgressBar
 var income_label: Label
 var player_label: Label
@@ -32,22 +31,30 @@ var target_button: Button
 var skip_button: Button
 var speed_button: Button
 var sound_button: Button
-var amount_picker: OptionButton
 var menu_layer: Control
-var pause_layer: Control
 var help_layer: Control
 var result_layer: Control
 var difficulty_picker: OptionButton
 var record_label: Label
 var toast: Label
 var toast_serial := 0
-var help_was_paused := false
 var money_label: Label
 var enemy_bar: ProgressBar
 var enemy_label: Label
 var buy_button: Button
 var send_button: Button
 var cancel_button: Button
+var pause_button: Button
+var menu_button: Button
+var resume_button: Button
+var start_button: Button
+var player_hp_label: Label
+var enemy_hp_label: Label
+var troop_detail_label: Label
+var troop_detail_stats: Label
+var troop_description: Label
+var inspection_panel: Panel
+var inspection_label: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -56,14 +63,13 @@ func _ready() -> void:
 	_build_header()
 	_build_purchase_controls()
 	_build_menu()
-	_build_pause()
+	_build_inspection()
 	_build_help()
 	toast = _label(self, "", Vector2(340, 148), Vector2(760, 36), 17)
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast.add_theme_stylebox_override("normal", _style(Color("303030"), Color("626262")))
 	toast.hide()
 	menu_layer.hide()
-	pause_layer.hide()
 	help_layer.hide()
 
 func _style(fill: Color, border: Color = Color("5a5a5a"), radius: int = 3) -> StyleBoxFlat:
@@ -149,7 +155,7 @@ func _prepare_original_controls() -> void:
 			button.pressed.disconnect(connection.callable)
 		_skin_button(button, 22)
 	buy_button.pressed.connect(func(): action.emit("buy", null))
-	send_button.pressed.connect(func(): action.emit("send", [1,3,5][amount_picker.selected]))
+	send_button.pressed.connect(func(): action.emit("send", null))
 	cancel_button.pressed.connect(func(): action.emit("cancel", null))
 	cancel_button.hide()
 
@@ -164,6 +170,8 @@ func _build_header() -> void:
 	add_child(player_bar)
 	_place(player_bar, Vector2(188, 56), Vector2(300, 24))
 	_skin_bar(player_bar, BLUE)
+	player_hp_label = _label(self, "500 / 500 HP", Vector2(188, 56), Vector2(300, 24), 14)
+	player_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(enemy_label, Vector2(952, 20), Vector2(300, 29))
 	enemy_label.text = "Enemy Base"
 	enemy_label.add_theme_font_size_override("font_size", 22)
@@ -172,6 +180,8 @@ func _build_header() -> void:
 	enemy_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(enemy_bar, Vector2(952, 56), Vector2(300, 24))
 	_skin_bar(enemy_bar, RED)
+	enemy_hp_label = _label(self, "500 / 500 HP", Vector2(952, 56), Vector2(300, 24), 14)
+	enemy_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	phase_label = _label(self, "PREPARATION", Vector2(520, 20), Vector2(400, 31), 23)
 	phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	time_label = _label(self, "25 seconds to prepare", Vector2(520, 57), Vector2(400, 25), 16, MUTED)
@@ -179,16 +189,17 @@ func _build_header() -> void:
 	_label(self, "FRONTLINE: DUEL", Vector2(24, 107), Vector2(260, 24), 15, MUTED)
 	forces_label = _label(self, "", Vector2(292, 107), Vector2(650, 24), 14, MUTED)
 	speed_button = _button(self, "1x", Vector2(976, 102), Vector2(55, 32), func(): action.emit("speed", null), 14)
-	sound_button = _button(self, "Sound on", Vector2(1038, 102), Vector2(100, 32), func(): action.emit("sound", null), 14)
-	_button(self, "Pause", Vector2(1145, 102), Vector2(77, 32), func(): action.emit("pause", null), 14)
-	_button(self, "?", Vector2(1229, 102), Vector2(35, 32), _open_help, 14)
-	_button(self, "Menu", Vector2(1271, 102), Vector2(80, 32), func(): action.emit("menu", null), 14)
+	pause_button = _button(self, "Ⅱ", Vector2(1233, 100), Vector2(52, 36), func(): action.emit("pause", null), 25)
+	pause_button.tooltip_text = "Pause · P / Space"
+	menu_button = _button(self, "☰", Vector2(1297, 100), Vector2(54, 36), func(): action.emit("menu", null), 25)
+	menu_button.tooltip_text = "Menu"
 	skip_button = _button(self, "Ready / Skip prep [Space]", Vector2(564, 145), Vector2(312, 36), func(): action.emit("skip", null), 15)
 
 func _skin_bar(bar: ProgressBar, tint: Color) -> void:
 	bar.add_theme_stylebox_override("background", _style(Color("333333"), Color("626262")))
 	bar.add_theme_stylebox_override("fill", _style(tint.darkened(0.15), tint.darkened(0.15)))
 	bar.add_theme_font_size_override("font_size", 14)
+	bar.show_percentage = false
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _build_purchase_controls() -> void:
@@ -207,21 +218,18 @@ func _build_purchase_controls() -> void:
 		var kind: String = TROOP_KINDS[i]
 		var spec: Dictionary = Rules.TROOPS[kind]
 		var button := _button(self, "%s  $%d" % [spec.get("name", kind), spec.cost], Vector2(756 + i*129, 711), Vector2(121, 31), func(): action.emit("troop_kind", kind), 14)
-		button.tooltip_text = "%s\nHP %d · Damage %d · Speed %.1f\nPurchase cooldown: %.2fs during battle." % [spec.get("description", ""), spec.get("hp", 0), spec.get("damage", 0), spec.get("speed", 0), 0.55 if kind == "soldier" else 1.2]
+		button.tooltip_text = "%s\nHP %d · Damage %d · Speed %.1f\nOne troop per press · Hotkey %d" % [spec.get("description", ""), spec.get("hp", 0), spec.get("damage", 0), spec.get("speed", 0), i+5]
 		troop_buttons[kind] = button
 	_place(buy_button, Vector2(405, 755), Vector2(250, 52))
 	_place(cancel_button, Vector2(405, 755), Vector2(250, 52))
 	cancel_button.text = "CANCEL [ESC]"
 	_place(send_button, Vector2(778, 755), Vector2(250, 52))
-	amount_picker = OptionButton.new()
-	add_child(amount_picker)
-	_place(amount_picker, Vector2(1038, 755), Vector2(80, 52))
-	for amount in [1,3,5]: amount_picker.add_item("x%d" % amount)
-	_skin_button(amount_picker, 19)
-	amount_picker.item_selected.connect(func(index: int): action.emit("count", [1,3,5][index]))
 	detail_label = _label(self, "Sentry / $50", Vector2(26, 751), Vector2(365, 25), 19)
 	detail_stats = _label(self, "Place on an empty tile in your half.", Vector2(26, 780), Vector2(365, 23), 13, MUTED)
-	queue_label = _paragraph(self, "", Vector2(1132, 756), Vector2(268, 54), 14, MUTED)
+	troop_detail_label = _label(self, "Troop / $10", Vector2(1050, 750), Vector2(350, 25), 19)
+	troop_detail_stats = _label(self, "HP 35 / Damage 7", Vector2(1050, 780), Vector2(350, 23), 13, MUTED)
+	queue_label = _label(self, "", Vector2(778, 811), Vector2(622, 25), 13, MUTED)
+	troop_description = _paragraph(self, "", Vector2(778, 848), Vector2(622, 36), 13, MUTED)
 	upgrade_button = _button(self, "Upgrade [U]", Vector2(26, 810), Vector2(137, 29), func(): action.emit("upgrade", null), 13)
 	sell_button = _button(self, "Sell [Del]", Vector2(171, 810), Vector2(105, 29), func(): action.emit("sell", null), 13)
 	target_button = _button(self, "Target: First", Vector2(284, 810), Vector2(179, 29), func(): action.emit("target", null), 13)
@@ -231,12 +239,7 @@ func _build_purchase_controls() -> void:
 		var button := _button(self, kind.capitalize(), Vector2(26 + i*199, 848), Vector2(189, 29), func(): action.emit("research", kind), 13)
 		button.tooltip_text = Rules.RESEARCH[kind].description
 		research_buttons[kind] = button
-	for i in range(3):
-		var kind: String = ["rally", "barrage", "repair"][i]
-		var button := _button(self, ["Q  Rally", "W  Barrage", "E  Repair"][i], Vector2(778 + i*207, 848), Vector2(195, 29), func(): action.emit("ability", kind), 13)
-		button.tooltip_text = "%s\nRecharge: %d simulation seconds." % [Rules.ABILITIES[kind].description, Rules.ABILITIES[kind].cooldown]
-		ability_buttons[kind] = button
-	_label(self, "B  Buy tower     T  Send troops     1-4  Tower type     Right click / Esc  Cancel     F  Speed", Vector2(26, 880), Vector2(1050, 18), 11, MUTED)
+	_label(self, "B  Buy tower     T  Send troop     1-4  Tower type     5-9  Troop type     Right click / Esc  Cancel     F  Speed", Vector2(26, 880), Vector2(1050, 18), 11, MUTED)
 	_label(self, "PLAYER vs AI", Vector2(1240, 880), Vector2(160, 18), 11, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 func _overlay() -> Control:
@@ -263,20 +266,36 @@ func _build_menu() -> void:
 	for name_value in Rules.DIFFICULTIES: difficulty_picker.add_item(name_value)
 	difficulty_picker.select(1)
 	_skin_button(difficulty_picker, 20)
-	_button(panel, "START DUEL", Vector2(160, 316), Vector2(440, 58), func(): action.emit("start", {"difficulty": difficulty_picker.selected}), 24)
-	_button(panel, "How to play", Vector2(160, 394), Vector2(440, 42), _open_help, 18)
-	record_label = _label(panel, "", Vector2(40, 466), Vector2(680, 35), 17, MUTED)
+	start_button = _button(panel, "START DUEL", Vector2(160, 303), Vector2(440, 50), func(): action.emit("start", {"difficulty": difficulty_picker.selected}), 23)
+	resume_button = _button(panel, "RESUME DUEL", Vector2(160, 364), Vector2(440, 42), func(): action.emit("resume", null), 20)
+	resume_button.hide()
+	_button(panel, "How to play", Vector2(160, 421), Vector2(211, 40), _open_help, 18)
+	sound_button = _button(panel, "Sound on", Vector2(389, 421), Vector2(211, 40), func(): action.emit("sound", null), 18)
+	record_label = _label(panel, "", Vector2(40, 482), Vector2(680, 35), 17, MUTED)
 	record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-func _build_pause() -> void:
-	pause_layer = _overlay()
-	var panel := _panel(pause_layer, Vector2(480, 220), Vector2(480, 450), Color("414141"))
-	_label(panel, "PAUSED", Vector2(30, 25), Vector2(420, 52), 35).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_paragraph(panel, "Take your time. The AI pauses with you.", Vector2(40, 103), Vector2(400, 54), 18).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_button(panel, "Resume", Vector2(50, 183), Vector2(380, 50), func(): action.emit("resume", null), 22)
-	_button(panel, "Restart duel", Vector2(50, 251), Vector2(380, 45), func(): action.emit("restart", null), 20)
-	_button(panel, "How to play", Vector2(50, 312), Vector2(380, 40), _open_help, 18)
-	_button(panel, "Main menu", Vector2(50, 368), Vector2(380, 40), func(): action.emit("menu", null), 18)
+func _build_inspection() -> void:
+	inspection_panel = _panel(self, Vector2.ZERO, Vector2(282, 108), Color("292929"))
+	inspection_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inspection_label = _paragraph(inspection_panel, "", Vector2(12, 9), Vector2(258, 90), 15, WHITE)
+	inspection_panel.hide()
+
+## Main updates this while paused too; this panel never captures pointer input.
+func show_inspection(info: Dictionary, screen_position: Vector2) -> void:
+	if info.is_empty() or menu_layer.visible or help_layer.visible or is_instance_valid(result_layer):
+		inspection_panel.hide()
+		return
+	var is_tower: bool = info.get("entity_type", "troop") == "tower"
+	var kind: String = info.get("kind", "soldier")
+	var spec: Dictionary = Rules.TOWERS.get(kind, {}) if is_tower else Rules.TROOPS.get(kind, {})
+	var owner: String = "Enemy" if int(info.get("side", 0)) == 1 else "Friendly"
+	var title: String = "%s %s" % [owner, spec.get("name", kind)]
+	if is_tower: title += " · L%d" % int(info.get("level", 1))
+	inspection_label.text = "%s\nHP %.0f / %.0f\nDamage %.1f  ·  Range %.1f" % [title, maxf(0, info.get("hp", 0)), info.get("max_hp", 0), info.get("damage", 0), info.get("range", spec.get("range", 0))]
+	var bounds: Vector2 = get_viewport_rect().size
+	inspection_panel.position = Vector2(clampf(screen_position.x + 20, 12, bounds.x - 294), clampf(screen_position.y + 18, 145, minf(560, bounds.y - 120)))
+	inspection_panel.show()
+	move_child(inspection_panel, get_child_count()-1)
 
 func _build_help() -> void:
 	help_layer = _overlay()
@@ -284,65 +303,65 @@ func _build_help() -> void:
 	_label(panel, "HOW TO PLAY", Vector2(36, 24), Vector2(928, 48), 32)
 	_paragraph(panel, "Your base is on the left. The AI's base is on the right. Spend the same currency on both offense and defense. The first base to reach zero health loses.", Vector2(36, 90), Vector2(928, 70), 20)
 	_paragraph(panel, "BUILD & DEFEND\n\nChoose a tower, then Buy Tower [B].\nClick an empty tile in your left half.\nThe preview turns green when placement is valid.\nThe middle route must stay clear.\nRight click / Esc cancels building.\n\nClick a tower to inspect it, upgrade [U],\nsell [Delete], or change target priority.", Vector2(36, 191), Vector2(446, 281), 17)
-	_paragraph(panel, "SEND & ATTACK\n\nChoose a troop and squad size, then Send [T].\nDuring preparation, purchases wait in a queue.\nAfter 25 seconds, both armies enter battle.\nTroops fight enemies, towers and the base.\n\nQ  Rally     W  Barrage     E  Repair\nF  Speed     P / Esc  Pause\nSpace  Skip preparation / pause battle", Vector2(518, 191), Vector2(446, 281), 17)
-	_paragraph(panel, "Income arrives continuously during combat. Research improves your economy, army and fortifications. After three minutes, overtime increases income and makes bases vulnerable.", Vector2(36, 494), Vector2(928, 72), 17, MUTED)
-	_button(panel, "Back to game", Vector2(674, 586), Vector2(290, 40), _close_help, 18)
+	_paragraph(panel, "SEND & ATTACK\n\nChoose a troop [5-9], then Send [T].\nEach press sends one troop, with no cooldown.\nDuring preparation, purchases wait in a queue.\nAfter 25 seconds, both armies enter battle.\nTroops fight enemies, towers and the base.\n\nHover any troop or tower to see its stats.\nF  Speed     P / Esc  Pause\nSpace  Skip preparation / pause battle", Vector2(518, 191), Vector2(446, 281), 17)
+	_paragraph(panel, "Income arrives continuously during combat. Research improves your economy, army and fortifications. Pause freezes battle while you inspect units. Win by destroying the opposing base.", Vector2(36, 494), Vector2(928, 72), 17, MUTED)
+	_button(panel, "Back to menu", Vector2(674, 586), Vector2(290, 40), _close_help, 18)
 
 func _open_help() -> void:
-	help_was_paused = bool(state.get("paused", false))
 	help_layer.show()
 	move_child(help_layer, get_child_count()-1)
-	if not menu_layer.visible: action.emit("help_pause", true)
 
 func _close_help() -> void:
 	help_layer.hide()
-	if not menu_layer.visible: action.emit("help_pause", help_was_paused)
 
-func show_menu(stats: Dictionary) -> void:
+func show_menu(stats: Dictionary, can_resume: bool = false) -> void:
 	menu_layer.show()
-	pause_layer.hide()
+	inspection_panel.hide()
+	resume_button.visible = can_resume
+	start_button.text = "NEW DUEL" if can_resume else "START DUEL"
 	help_layer.hide()
 	if is_instance_valid(result_layer):
 		result_layer.queue_free()
 		result_layer = null
-	record_label.text = "%d wins  /  %d losses  /  %d draws    |    Rating %d" % [stats.get("wins", 0), stats.get("losses", 0), stats.get("draws", 0), stats.get("rating", 1000)]
+	record_label.text = "%d wins  /  %d losses  /  %d draws    |    ELO %d" % [stats.get("wins", 0), stats.get("losses", 0), stats.get("draws", 0), stats.get("elo", stats.get("rating", 1000))]
 	toast.hide()
 
 func hide_menu() -> void:
 	menu_layer.hide()
-	pause_layer.hide()
 	help_layer.hide()
 	if is_instance_valid(result_layer):
 		result_layer.queue_free()
 		result_layer = null
 
 func set_paused(value: bool) -> void:
-	pause_layer.visible = value and not menu_layer.visible and not is_instance_valid(result_layer)
-	if pause_layer.visible: move_child(pause_layer, get_child_count()-1)
+	pause_button.text = "▶" if value else "Ⅱ"
+	pause_button.tooltip_text = "Resume · P / Space" if value else "Pause · P / Space"
 
 func update_state(s: Dictionary) -> void:
 	state = s
 	var phase: String = s.get("phase", "prep")
-	var active: bool = phase in ["prep", "battle", "overtime"]
+	var active: bool = phase in ["prep", "battle"] and not s.get("paused", false)
 	var credits: float = s.get("money", 0)
 	var tower_kind: String = s.get("tower_kind", "sentry")
 	var troop_kind: String = s.get("troop_kind", "soldier")
 	var building: String = s.get("building", "")
-	var count: int = s.get("count", 1)
 	money_label.text = "$%d" % int(credits)
 	income_label.text = "+$%s / sec" % str(s.get("income", 8))
 	player_bar.max_value = s.get("max_health", 500)
 	player_bar.value = s.get("health", 500)
 	enemy_bar.max_value = s.get("enemy_max_health", s.get("max_health", 500))
 	enemy_bar.value = s.get("enemy_health", 500)
+	player_hp_label.text = "%.0f / %.0f HP" % [player_bar.value, player_bar.max_value]
+	enemy_hp_label.text = "%.0f / %.0f HP" % [enemy_bar.value, enemy_bar.max_value]
 	player_bar.tooltip_text = "Your base: %d / %d HP" % [player_bar.value, player_bar.max_value]
 	enemy_bar.tooltip_text = "Enemy base: %d / %d HP" % [enemy_bar.value, enemy_bar.max_value]
-	phase_label.text = {"prep": "PREPARATION", "battle": "BATTLE", "overtime": "SUDDEN DEATH", "ended": "DUEL COMPLETE", "menu": "FRONTLINE: DUEL"}.get(phase, phase.to_upper())
+	phase_label.text = {"prep": "PREPARATION", "battle": "BATTLE", "ended": "DUEL COMPLETE", "menu": "FRONTLINE: DUEL"}.get(phase, phase.to_upper())
 	var seconds: int = int(s.get("elapsed", 0))
 	time_label.text = "%02d:%02d  /  %s" % [seconds / 60, seconds % 60, Rules.DIFFICULTIES[clampi(int(s.get("difficulty", 1)),0,2)]]
 	if phase == "prep": time_label.text = "%d seconds to prepare" % ceili(float(s.get("prep_remaining", 25)))
-	if phase == "overtime": time_label.text += "  /  DOUBLE INCOME"
-	phase_label.modulate = Color("ffb0a5") if phase == "overtime" else Color.WHITE
+	phase_label.modulate = Color.WHITE
+	if s.get("paused", false): phase_label.text = "PAUSED"
+	set_paused(s.get("paused", false))
 	forces_label.text = "You: %d troops / %d towers     AI: %d troops / %d towers" % [s.get("units", 0), s.get("towers", 0), s.get("ai_units", 0), s.get("ai_towers", 0)]
 	speed_button.text = "%dx" % s.get("speed", 1)
 	sound_button.text = "Sound on" if s.get("sound", true) else "Sound off"
@@ -351,18 +370,19 @@ func update_state(s: Dictionary) -> void:
 	cancel_button.visible = not building.is_empty()
 	buy_button.text = "Buy Tower - $%d" % Rules.TOWERS[tower_kind].cost
 	buy_button.disabled = credits < float(Rules.TOWERS[tower_kind].cost) or not active
-	send_button.text = "Send Troop - $%d" % (int(Rules.TROOPS[troop_kind].cost) * count)
-	send_button.disabled = credits < float(Rules.TROOPS[troop_kind].cost) * count or not active
-	var send_cooldowns: Dictionary = s.get("send_cooldowns", {})
-	if float(send_cooldowns.get(troop_kind, 0)) > 0:
-		send_button.text = "Ready in %.1fs" % float(send_cooldowns[troop_kind])
-		send_button.disabled = true
-	amount_picker.select(maxi(0, [1,3,5].find(count)))
+	send_button.text = "Send Troop - $%d" % (int(Rules.TROOPS[troop_kind].cost))
+	send_button.disabled = credits < float(Rules.TROOPS[troop_kind].cost) or not active
 	for kind in tower_buttons:
 		tower_buttons[kind].add_theme_stylebox_override("normal", _style(Color("484848") if tower_kind == kind else Color("2d2d2d"), Color("bababa") if tower_kind == kind else Color("5a5a5a")))
 	for kind in troop_buttons:
 		troop_buttons[kind].add_theme_stylebox_override("normal", _style(Color("484848") if troop_kind == kind else Color("2d2d2d"), Color("bababa") if troop_kind == kind else Color("5a5a5a")))
-	queue_label.text = "%d troops queued\n%s" % [s.get("queue", 0), "Purchases deploy when battle starts." if phase == "prep" else "Keep pressure on the enemy base."]
+	queue_label.text = "%d troops queued · One troop per press · No cooldown" % s.get("queue", 0)
+	var troop_spec: Dictionary = Rules.TROOPS[troop_kind]
+	var army_level: int = int(s.get("research", {}).get("army", 0))
+	var army_multiplier: float = 1.0 + army_level * 0.15
+	troop_detail_label.text = "%s / $%d" % [troop_spec.name, troop_spec.cost]
+	troop_detail_stats.text = "HP %.0f / Damage %.1f / Range %.1f" % [troop_spec.hp * army_multiplier, troop_spec.damage * army_multiplier, troop_spec.range]
+	troop_description.text = troop_spec.description
 	_update_selection(s.get("selected", {}), building, tower_kind, credits)
 	var levels: Dictionary = s.get("research", {})
 	for kind in research_buttons:
@@ -370,12 +390,6 @@ func update_state(s: Dictionary) -> void:
 		var cost: int = Rules.research_cost(kind, level)
 		research_buttons[kind].text = "%s %d/3  $%d" % [str(kind).capitalize(), level, cost] if level < 3 else "%s  MAX" % str(kind).capitalize()
 		research_buttons[kind].disabled = level >= 3 or credits < cost or not active
-	var cooldowns: Dictionary = s.get("abilities", {})
-	for kind in ability_buttons:
-		var remaining: float = cooldowns.get(kind, 0)
-		var title: String = {"rally": "Q  Rally", "barrage": "W  Barrage", "repair": "E  Repair"}[kind]
-		ability_buttons[kind].text = title if remaining <= 0 else "%s  %ds" % [title, ceili(remaining)]
-		ability_buttons[kind].disabled = remaining > 0 or phase not in ["battle", "overtime"]
 
 func _update_selection(selected: Dictionary, building: String, tower_kind: String, credits: float) -> void:
 	upgrade_button.hide()
@@ -386,20 +400,33 @@ func _update_selection(selected: Dictionary, building: String, tower_kind: Strin
 		var kind: String = selected.get("kind", "sentry")
 		var level: int = selected.get("level", 1)
 		detail_label.text = "%s  /  Level %d  /  %d HP" % [Rules.TOWERS[kind].get("name", kind), level, selected.get("hp", 0)]
-		detail_stats.text = "%d kills / %d damage dealt" % [selected.get("kills",0), selected.get("damage_done",0)]
+		var stats: Dictionary = Rules.tower_stats(kind, level)
+		var damage: float = selected.get("damage", stats.damage * (1.0 + int(state.get("research", {}).get("fortify", 0)) * 0.1))
+		detail_stats.text = "Damage %.1f / Range %.1f / %d kills" % [damage, stats.range, selected.get("kills", 0)]
 		upgrade_button.show()
 		var cost: int = Rules.upgrade_cost(kind, level)
 		upgrade_button.text = "Upgrade $%d" % cost if level < 3 else "Maximum level"
 		upgrade_button.tooltip_text = "Upgrade this tower [U]."
-		upgrade_button.disabled = level >= 3 or credits < cost
+		upgrade_button.disabled = level >= 3 or credits < cost or state.get("paused", false)
 		sell_button.show()
+		sell_button.disabled = state.get("paused", false)
 		sell_button.text = "Sell +$%d" % int(float(selected.get("invested", Rules.TOWERS[kind].cost)) * 0.7)
 		target_button.show()
+		target_button.disabled = state.get("paused", false)
 		target_button.text = "Target: %s" % str(selected.get("target", "First"))
 	elif not building.is_empty():
 		detail_label.text = "Placing %s" % Rules.TOWERS[building].get("name", building)
 		detail_stats.text = "Green = valid / Red = blocked / Left half only"
 		tip_label.text = "Click to place. Keep building, or cancel with Esc."
+	elif not state.get("inspected", {}).is_empty():
+		var inspected: Dictionary = state.inspected
+		var is_tower: bool = inspected.get("entity_type", "troop") == "tower"
+		var kind: String = inspected.get("kind", "soldier")
+		var spec: Dictionary = Rules.TOWERS.get(kind, {}) if is_tower else Rules.TROOPS.get(kind, {})
+		var owner: String = "Enemy" if int(inspected.get("side", 0)) == 1 else "Friendly"
+		detail_label.text = "%s %s / HP %.0f / %.0f" % [owner, spec.get("name", kind), maxf(0, inspected.get("hp", 0)), inspected.get("max_hp", 0)]
+		detail_stats.text = "Damage %.1f / Range %.1f" % [inspected.get("damage", spec.get("damage", 0)), inspected.get("range", spec.get("range", 0))]
+		tip_label.text = "%s %s / inspection only" % [owner, "tower" if is_tower else "troop"]
 	else:
 		var spec: Dictionary = Rules.TOWERS[tower_kind]
 		detail_label.text = "%s / $%d" % [spec.get("name", tower_kind), spec.cost]
@@ -407,7 +434,6 @@ func _update_selection(selected: Dictionary, building: String, tower_kind: Strin
 		tip_label.text = "Build to defend. Send troops to win."
 
 func show_result(winner: int, stats: Dictionary) -> void:
-	pause_layer.hide()
 	help_layer.hide()
 	if is_instance_valid(result_layer): result_layer.queue_free()
 	result_layer = _overlay()
@@ -415,7 +441,7 @@ func show_result(winner: int, stats: Dictionary) -> void:
 	_label(panel, ["VICTORY", "DEFEAT", "DRAW"][clampi(winner,0,2)], Vector2(36, 32), Vector2(528, 61), 43).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_paragraph(panel, ["Your forces won the duel. Your balance of attack and defense prevailed.", "Your opponent won the duel. Try a different balance of troops and towers.", "Neither side could claim the battlefield."][clampi(winner,0,2)], Vector2(45, 119), Vector2(510, 67), 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var duration: int = int(stats.get("elapsed", 0))
-	var rows := [["Battle duration", "%02d:%02d" % [duration/60, duration%60]], ["Troops defeated", str(stats.get("kills", 0))], ["Units deployed", str(stats.get("deployed", 0))], ["Local rating", str(stats.get("rating", 1000))]]
+	var rows := [["Battle duration", "%02d:%02d" % [duration/60, duration%60]], ["Troops defeated", str(stats.get("kills", 0))], ["Units deployed", str(stats.get("deployed", 0))], ["ELO", str(stats.get("elo", stats.get("rating", 1000)))]]
 	for i in range(rows.size()):
 		_label(panel, rows[i][0], Vector2(48, 220+i*39), Vector2(350, 30), 18, MUTED)
 		_label(panel, rows[i][1], Vector2(400, 220+i*39), Vector2(150, 30), 21).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
