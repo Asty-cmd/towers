@@ -24,10 +24,6 @@ window/size/window_height_override=900
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
 
-[dotnet]
-
-project/assembly_name="Towers"
-
 [physics]
 
 3d/physics_engine="Jolt Physics"

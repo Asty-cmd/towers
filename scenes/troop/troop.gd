@@ -1,6 +1,5 @@
 extends CharacterBody3D
 ## Keeps the original cube troop appearance; simulation supplies its position.
-signal reached_base
 var _kind := ""
 var _side := -1
 var _details: Node3D
