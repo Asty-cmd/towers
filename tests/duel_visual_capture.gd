@@ -47,6 +47,7 @@ func capture() -> void:
 		game._sync_actors()
 	var mouse: Vector2 = game.camera.unproject_position(target.position)
 	game._update_inspection(mouse)
+	game._update_hud()
 	for i in range(3): await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://duel-paused-inspection.png")

@@ -4,7 +4,7 @@ A player-versus-AI expansion of the team's original Godot prototype. The gray ba
 
 ## Play
 
-Reopen `project.godot` in Godot 4.7.2 and press **F5**. Choose Recruit, Regular, or Veteran difficulty from the menu, then start a duel. Both sides begin with **$500** and **500 HP**. You control the left territory; the AI controls the right.
+Reopen `project.godot` in Godot 4.7.2 and press **F5**. Choose Recruit, Regular, or Veteran difficulty from the menu, then start a duel. Difficulty is locked once the game starts. Both sides begin with **$500** and **500 HP**. You control the left territory; the AI controls the right.
 
 Use the opening **25 seconds** to place towers and purchase troops for your opening attack. Press **Space** or **Ready** to end preparation early. During battle, each side earns **$8 per second** before research bonuses. Defeated troops pay bounties, and damaging or destroying enemy towers also earns money.
 
@@ -27,7 +27,7 @@ Click a friendly tower to upgrade it through three levels, cycle First / Stronge
 
 Choose a troop type with its button or **5-9**, then press **Send Troop** or **T**. Every press purchases **exactly one troop**. There is **no purchase cooldown**: repeat presses send more units as long as you have enough money and deployment capacity.
 
-Purchases during preparation wait until battle starts. During battle, a unit enters immediately when a formation slot is available; otherwise it waits in the paid deployment queue until there is space. There is no artificial deployment timer. The queue is limited to 30 pending units, with at most 60 active-plus-pending units per side.
+Each purchased troop appears immediately, including during preparation. Preparation troops stay still until battle starts. There is no troop queue or deployment timer. Each side can have at most 60 active troops.
 
 | Key | Troop | Cost | Role |
 | --- | --- | --- | --- |
@@ -41,11 +41,11 @@ Troops use the same straight route in small formations, fighting opposing troops
 
 ## Inspection and pause
 
-Hover over any tower or troop on either side to see its **remaining health, maximum health, and attack damage**. Additional attack information appears where applicable. Inspection continues to update when the game is paused.
+Hover over any tower or troop on either side to see its **remaining health, maximum health, and attack damage** in a popup. Hovering leaves the tower-selection text at the bottom left unchanged. Additional attack information appears where applicable. Inspection continues to update when the game is paused.
 
 The **pause icon** (two vertical bars) freezes both armies, income, projectiles, and AI decisions without opening a popup. It changes into a **play triangle** while paused. Press it again, or use **P** or **Space**, to resume.
 
-The **hamburger icon** opens the menu and freezes the match. Sound and How to Play controls are available only in that menu. Resume returns to the existing match. Restarting begins a fresh duel.
+The **hamburger icon** opens the menu and freezes the match. Sound and How to Play controls are available only in that menu. Tower and troop attacks play sound effects when sound is enabled. Resume returns to the existing match. Restarting begins a fresh duel.
 
 ## Research
 

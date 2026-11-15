@@ -16,11 +16,11 @@ func _initialize() -> void:
 	check(not m.buy_tower(0,"sentry",Vector2i(-8,1)), "outside grid rejected")
 	check(m.buy_tower(1,"sentry",Vector2i(3,1)) and m.players[1].money == 450, "AI pays same tower price")
 	check(m.send_troop(0,"soldier") and m.players[0].money == 440, "original $10 troop purchases")
-	check(m.queues[0].size() == 1 and m.troops.is_empty(), "preparation queues paid troops")
-	check(not m.send_troop(0,"soldier",3) and m.players[0].money == 440 and m.queues[0].size() == 1, "batch orders are rejected without charge")
+	check(m.troop_counts(0) == 1, "preparation purchases immediately spawn paid troops")
+	check(not m.send_troop(0,"soldier",3) and m.players[0].money == 440 and m.troop_counts(0) == 1, "batch orders are rejected without charge")
 	check(m.send_troop(0,"soldier") and m.send_troop(0,"soldier") and m.players[0].money == 420, "successive one-troop purchases have no cooldown")
 	m.players[0].money = 9
-	check(not m.send_troop(0,"soldier") and m.queues[0].size() == 3, "insufficient funds do not create units")
+	check(not m.send_troop(0,"soldier") and m.troop_counts(0) == 3, "insufficient funds do not create units")
 	m.players[0].money = 1000
 	var id: int = m.towers[0].id
 	var paid: float = m.players[0].money
@@ -39,8 +39,9 @@ func _initialize() -> void:
 	check(m.buy_research(0,"army"), "army research purchase")
 	m.skip_prep()
 	m.step(0.1)
-	check(m.phase == "battle" and not m.troops.is_empty(), "combat deploys preparation queue")
-	check(m.troops[0].max_hp > Rules.TROOPS.soldier.hp, "army research affects newly deployed units")
+	check(m.phase == "battle" and not m.troops.is_empty(), "combat begins with existing preparation troops")
+	m.send_troop(0,"soldier")
+	check(m.troops[-1].max_hp > Rules.TROOPS.soldier.hp, "army research affects newly deployed units")
 	var x: float = m.troops[0].position.x
 	m.step(0.1)
 	check(m.troops[0].position.x > x, "player troops advance toward enemy base")
@@ -98,8 +99,9 @@ func _initialize() -> void:
 		check(absf(m.players[0].money - paid - 8) < 0.001, "income stays normal beyond old time limit")
 	m = fresh()
 	m.players[0].money = 10000
-	for index in range(30): m.send_troop(0,"soldier")
-	check(m.queues[0].size() == 30 and not m.send_troop(0,"soldier"), "deployment queue bounded at30")
+	for index in range(60): m.send_troop(0,"soldier")
+	paid = m.players[0].money
+	check(m.troop_counts(0) == 60 and not m.send_troop(0,"soldier") and m.players[0].money == paid, "live troop capacity rejects the61st order without charge")
 	# The AI buys both kinds of unit; it cannot obtain free initial defenses.
 	m = Match.new(1,42)
 	m.step(25.5)
@@ -128,22 +130,25 @@ func _sending_tests() -> void:
 		m.skip_prep()
 		for index in range(3):
 			check(m.send_troop(side,"soldier"), "same-kind orders accepted immediately for side " + str(side))
-		check(m.troop_counts(side) == 3 and m.queues[side].is_empty(), "available formation slots enter immediately without deployment cooldown")
+		check(m.troop_counts(side) == 3, "troops enter immediately without deployment cooldown")
 		check(m.players[side].money == 470, "each immediate order charges exactly one troop")
-		check(m.send_troop(side,"soldier") and m.queues[side].size() == 1, "blocked entry queues paid troop without blocking orders")
-		check(m.players[side].money == 460 and m.players[side].sent == 4, "queued troop still charges one price and one sent count")
+		check(m.send_troop(side,"soldier") and m.troop_counts(side) == 4, "occupied entrance still spawns troop immediately")
+		check(m.players[side].money == 460 and m.players[side].sent == 4, "immediate troop charges one price and one sent count")
+		m.players[side].money = 10000
+		for index in range(56): m.send_troop(side,"soldier")
+		var paid: float = m.players[side].money
+		check(m.troop_counts(side) == 60 and not m.send_troop(side,"soldier") and m.players[side].money == paid, "both sides cap live troops without a paid queue")
 
 func _formation_tests() -> void:
 	var m = fresh()
 	for index in range(3): check(m._spawn(0,"soldier"), "formation entrance accepts three columns")
 	check(m.troops[0].position.z != m.troops[1].position.z and m.troops[1].position.z != m.troops[2].position.z, "troops occupy distinct formation columns")
-	check(not m._spawn(0,"soldier"), "blocked entrance does not stack troop bodies")
-	m.send_troop(0,"soldier")
+	check(m.send_troop(0,"soldier") and m.troop_counts(0) == 4, "fourth preparation troop immediately joins the arena")
+	var before: Vector3 = m.troops[3].position
+	m.step(1)
+	check(m.troops[3].position == before, "preparation holds movement of immediately spawned troops")
 	m.skip_prep()
 	m.step(0.05)
-	check(m.queues[0].size() == 1, "blocked entrance retains paid deployment in queue")
-	m.step(0.5)
-	check(m.queues[0].is_empty(), "paid deployment enters once front line moves")
 	var front: Dictionary = m.troops[0]
 	var rear: Dictionary = m.troops[3]
 	front.kind = "hulk"

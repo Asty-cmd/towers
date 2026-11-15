@@ -5,7 +5,6 @@ const Brain = preload("res://game/duel_ai.gd")
 var players: Array = []
 var towers: Array = []
 var troops: Array = []
-var queues: Array = [[], []]
 var research: Array = [{"economy": 0, "army": 0, "fortify": 0}, {"economy": 0, "army": 0, "fortify": 0}]
 var events: Array = []
 var phase := "prep"
@@ -50,19 +49,12 @@ func buy_tower(side: int, kind: String, cell: Vector2i) -> bool:
 	return true
 
 func send_troop(side: int, kind: String, count: int = 1) -> bool:
-	# One purchase means one troop. Formation spacing can delay entry, never buying.
 	if side not in [0, 1] or phase == "ended" or not Rules.TROOPS.has(kind) or count != 1: return _fail("Order one troop at a time.")
-	if queues[side].size() >= 30 or troop_counts(side) + queues[side].size() >= 60: return _fail("Deployment queue full. Let your troops advance.")
+	if troop_counts(side) >= 60: return _fail("Troop capacity reached. Let your troops advance.")
 	if not _pay(side, int(Rules.TROOPS[kind].cost)): return false
-	queues[side].append(kind)
+	_spawn(side, kind)
 	players[side].sent += 1
-	if phase == "battle": _deploy_waiting(side)
 	return true
-
-func _deploy_waiting(side: int) -> void:
-	while not queues[side].is_empty() and troop_counts(side) < 60:
-		if not _spawn(side, str(queues[side].front())): break
-		queues[side].pop_front()
 
 func get_tower(id: int) -> Dictionary:
 	for tower in towers:
@@ -142,7 +134,6 @@ func _tick(dt: float) -> void:
 	elapsed += dt
 	for side in range(2):
 		players[side].money = minf(9999.0, players[side].money + players[side].income * dt)
-		_deploy_waiting(side)
 	_update_towers(dt)
 	_update_troops(dt)
 	_update_bases(dt)
@@ -151,21 +142,10 @@ func _tick(dt: float) -> void:
 		return
 
 func _spawn(side: int, kind: String) -> bool:
-	# Three small formation offsets share the original straight route. Keep a
-	# purchased unit queued when every entrance slot is occupied.
-	var column := -1
+	# Every purchase enters immediately; preparation still holds movement.
+	if side not in [0, 1] or not Rules.TROOPS.has(kind) or troop_counts(side) >= 60: return false
+	var column: int = _spawn_columns[side]
 	var start_x := -16.0 if side == 0 else 16.0
-	for offset in range(FORMATION_OFFSETS.size()):
-		var candidate: int = (_spawn_columns[side] + offset) % FORMATION_OFFSETS.size()
-		var clear := true
-		for ally in troops:
-			if ally.side == side and absf(ally.position.z - FORMATION_OFFSETS[candidate]) < 0.01 and absf(ally.position.x - start_x) < _spacing(kind, ally.kind):
-				clear = false
-				break
-		if clear:
-			column = candidate
-			break
-	if column < 0: return false
 	_spawn_columns[side] = (column + 1) % FORMATION_OFFSETS.size()
 	var stats: Dictionary = Rules.troop_stats(kind)
 	var multiplier: float = 1.0 + research[side].army * 0.15
@@ -197,7 +177,7 @@ func _update_towers(dt: float) -> void:
 		if target.is_empty(): continue
 		tower.cooldown = stats.interval
 		var damage: float = stats.damage * (1.0 + research[tower.side].fortify * 0.1)
-		_event({"type": "shot", "from": tower.position + Vector3.UP * 1.0, "to": target.position, "side": tower.side, "kind": tower.kind})
+		_event({"type": "shot", "from": tower.position + Vector3.UP * 1.0, "to": target.position, "side": tower.side, "kind": tower.kind, "source_type": "tower"})
 		var impact: Vector3 = target.position
 		if stats.splash > 0:
 			_event({"type": "explosion", "from": tower.position, "to": impact, "side": tower.side})
@@ -257,9 +237,9 @@ func _update_troops(dt: float) -> void:
 		if target_type == "base":
 			players[1 - side].health = maxf(0.0, players[1 - side].health - damage)
 			players[side].damage += damage
-			_event({"type": "shot", "from": troop.position, "to": Vector3(enemy_base_x, 2, 0), "side": side, "kind": troop.kind})
+			_event({"type": "shot", "from": troop.position, "to": Vector3(enemy_base_x, 2, 0), "side": side, "kind": troop.kind, "source_type": "troop"})
 		else:
-			_event({"type": "shot", "from": troop.position, "to": target.position, "side": side, "kind": troop.kind})
+			_event({"type": "shot", "from": troop.position, "to": target.position, "side": side, "kind": troop.kind, "source_type": "troop"})
 			if target_type == "troop": _damage_troop(target, damage, side)
 			else: _damage_tower(target, damage * stats.tower_mult, side)
 
@@ -292,7 +272,7 @@ func _update_bases(dt: float) -> void:
 				target = troop
 		if target.is_empty(): continue
 		_base_timers[side] = 1.0
-		_event({"type": "shot", "from": Vector3(x, 3.2, 0), "to": target.position, "side": side, "kind": "base"})
+		_event({"type": "shot", "from": Vector3(x, 3.2, 0), "to": target.position, "side": side, "kind": "base", "source_type": "base"})
 		_damage_troop(target, 8.0, side)
 
 func _damage_troop(troop: Dictionary, amount: float, attacker: int) -> bool:

@@ -28,6 +28,7 @@ func run_checks() -> void:
 	check(game.has_node("CanvasLayer/HUD/BuyTowerButton"), "Original purchase UI retained")
 	check(game.hud.menu_layer.visible and not game.playing, "Menu starts with frozen arena")
 	check(game.hud.sound_button.is_visible_in_tree(), "Sound control visible in menu")
+	check(not game.hud.difficulty_picker.disabled, "Difficulty can be chosen before starting")
 	game.hud.action.emit("start", {"difficulty": 1})
 	game.match_model.ai_enabled = false
 	check(game.playing and game.match_model.phase == "prep", "Menu starts preparation")
@@ -51,7 +52,21 @@ func run_checks() -> void:
 	game.hud.send_button.pressed.emit()
 	game.hud.send_button.pressed.emit()
 	check(game.match_model.players[0].money == 420, "Each send press charges exactly one troop")
-	check(game.match_model.queues[0].size() == 3, "Rapid repeated sends queue single troops with no cooldown")
+	check(game.match_model.troop_counts(0) == 3 and game.troop_nodes.size() == 3, "Rapid repeated sends spawn one visible troop immediately, including preparation")
+	var prep_positions: Array = []
+	for troop in game.match_model.troops: prep_positions.append(troop.position)
+	game._process(0.05)
+	var unchanged := true
+	for index in range(prep_positions.size()):
+		unchanged = unchanged and game.match_model.troops[index].position == prep_positions[index]
+	check(unchanged, "Immediately spawned preparation troops wait for battle")
+	check(not _has_text(game.hud, "troops queued") and not _has_text(game.hud, "One troop per press · No cooldown"), "Unnecessary send-button helper text removed")
+	for kind in game.Rules.TOWERS:
+		game._action("tower_kind", kind)
+		check(game.hud.tip_label.text == game.Rules.TOWERS[kind].description, "Build selection shows tower description: " + kind)
+	game._action("buy")
+	check(game.hud.tip_label.text == game.Rules.TOWERS[game.tower_kind].description, "Placement mode keeps chosen tower description")
+	game._action("cancel")
 	var troop_types := ["soldier", "runner", "hulk", "sapper", "ranger"]
 	for index in range(5):
 		tap(game, KEY_5 + index)
@@ -86,6 +101,15 @@ func run_checks() -> void:
 	check(absf(float(info.get("damage", 0)) - 19.8) < 0.001, "Tower hover damage includes upgrades and fortify research")
 	game._update_inspection(tower_mouse)
 	check(not game.inspected.is_empty() and game.match_model.elapsed == time, "Paused hover inspection changes without advancing battle")
+	game._action("cancel")
+	game._update_hud()
+	var left_title: String = game.hud.detail_label.text
+	var left_stats: String = game.hud.detail_stats.text
+	var left_description: String = game.hud.tip_label.text
+	game._update_inspection(tower_mouse)
+	game._update_hud()
+	check(game.hud.inspection_panel.visible, "Tower hover still shows the popup")
+	check(game.hud.detail_label.text == left_title and game.hud.detail_stats.text == left_stats and game.hud.tip_label.text == left_description, "Tower hover does not replace build-selection text")
 	game.match_model.buy_research(1, "army")
 	game.match_model._spawn(1, "ranger")
 	var enemy: Dictionary = game.match_model.troops[-1]
@@ -98,7 +122,9 @@ func run_checks() -> void:
 	check(absf(float(info.get("hp", 0)) - enemy.hp) < 0.001, "Enemy hover reports remaining health")
 	check(absf(float(info.get("damage", 0)) - enemy.damage) < 0.001, "Enemy hover reports effective attack damage")
 	game._update_inspection(enemy_mouse)
+	game._update_hud()
 	check(game.inspected.get("id") == enemy.id, "Hover moves between units while paused")
+	check(game.hud.inspection_panel.visible and game.hud.detail_label.text == left_title and game.hud.detail_stats.text == left_stats, "Troop hover is popup-only and preserves tower text")
 	check(game.match_model.elapsed == time, "Inspecting enemy leaves simulation frozen")
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
@@ -119,6 +145,29 @@ func run_checks() -> void:
 	game._action("resume")
 	game._update_hud()
 	check(not game.paused and not game.hud.pause_button.text.contains("▶"), "Resume restores pause-bars icon")
+	check(game.attack_voices.size() == 8 and game.attack_tones.has("tower") and game.attack_tones.has("troop"), "Attack sounds have prepared clips and pooled voices")
+	game.sound_enabled = true
+	game._attack_sound_timer = 0.0
+	check(game._sound_attack({"type":"shot", "source_type":"tower", "side":0}), "Friendly tower attack plays sound")
+	check(not game._sound_attack({"type":"shot", "source_type":"troop", "side":1}), "Dense attacks are volume-limited")
+	game._attack_sound_timer = 0.0
+	check(game._sound_attack({"type":"shot", "source_type":"troop", "side":1}), "Enemy troop attack plays sound")
+	game._attack_sound_timer = 0.0
+	check(not game._sound_attack({"type":"shot", "source_type":"base", "side":1}), "Base attacks do not add unrelated sounds")
+	game._set_pause(true)
+	check(not game._sound_attack({"type":"shot", "source_type":"tower", "side":0}), "Paused gameplay cannot produce attack sounds")
+	game._set_pause(false)
+	game.sound_enabled = false
+	check(not game._sound_attack({"type":"shot", "source_type":"troop", "side":0}), "Menu sound setting mutes attack effects")
+	game.sound_enabled = true
+	game._attack_sound_timer = 0.0
+	for voice in game.attack_voices: voice.stream = null
+	game.match_model.events.append({"type":"shot", "source_type":"tower", "side":0, "from":Vector3(0,1,0), "to":Vector3(1,1,0)})
+	game._consume_events()
+	var assigned := false
+	for voice in game.attack_voices: assigned = assigned or voice.stream != null
+	check(assigned, "Actual attack event consumption routes into audio voices")
+	game.sound_enabled = false
 	snapshots = [game.match_model.players.duplicate(true), game.match_model.troops.duplicate(true)]
 	for key in [KEY_Q, KEY_W, KEY_E]: tap(game, key)
 	check(snapshots[0] == game.match_model.players and snapshots[1] == game.match_model.troops, "QWE have no effect in active battle")
@@ -131,6 +180,7 @@ func run_checks() -> void:
 	game._process(0.05)
 	check(game.hud.menu_layer.visible and game.match_model.elapsed == time, "Hamburger menu freezes current match")
 	check(game.hud.sound_button.is_visible_in_tree(), "Sound available inside match menu")
+	check(game.hud.difficulty_picker.disabled and game.hud.difficulty_picker.selected == game.difficulty, "Enemy difficulty is locked after starting")
 	game._action("resume")
 	check(not game.hud.menu_layer.visible and game.playing, "Resume preserves existing match")
 	game.selected = tower.id
@@ -155,6 +205,8 @@ func run_checks() -> void:
 	game._action("restart")
 	check(game.match_model.phase == "prep" and game.tower_nodes.is_empty() and game.troop_nodes.is_empty(), "Restart resets battle actors")
 	check(not game.paused and game.speed == 1 and not game.hud.result_layer, "Restart clears overlays and speed")
+	game.start_match({"difficulty": 2})
+	check(game.difficulty == 1 and game.match_model.difficulty == 1, "Ongoing duel cannot change difficulty through start options")
 	DirAccess.remove_absolute(game.save_path)
 	game.queue_free()
 	await process_frame

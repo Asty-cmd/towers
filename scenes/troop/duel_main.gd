@@ -28,6 +28,10 @@ var result_saved := false
 var ui_timer := 0.0
 var sound_enabled := true
 var tone_player: AudioStreamPlayer
+var attack_voices: Array[AudioStreamPlayer] = []
+var attack_tones: Dictionary = {}
+var _attack_voice_index := 0
+var _attack_sound_timer := 0.0
 var preview: MeshInstance3D
 var range_ring: MeshInstance3D
 var grid: Node3D
@@ -112,9 +116,20 @@ func _setup_arena() -> void:
 	if DisplayServer.get_name() != "headless":
 		for event in ["buy", "send", "end", "error"]:
 			tones[event] = _make_tone({"buy": 440.0, "send": 280.0, "end": 660.0, "error": 110.0}[event])
+	attack_tones = {"tower": _make_attack_tone(210.0, 0.16, 0.28), "troop": _make_attack_tone(480.0, 0.09, 0.12)}
+	for i in range(8):
+		var voice := AudioStreamPlayer.new()
+		voice.volume_db = -23.0
+		add_child(voice)
+		attack_voices.append(voice)
 
 func start_match(options: Dictionary = {}) -> void:
-	difficulty = clampi(int(options.get("difficulty", 1)), 0, 2)
+	if not playing or match_model == null or match_model.phase == "ended":
+		difficulty = clampi(int(options.get("difficulty", 1)), 0, 2)
+	for voice in attack_voices:
+		voice.stop()
+		voice.stream_paused = false
+	_attack_sound_timer = 0.0
 	for actor in tower_nodes.values() + troop_nodes.values(): actor.queue_free()
 	tower_nodes.clear()
 	troop_nodes.clear()
@@ -131,11 +146,12 @@ func start_match(options: Dictionary = {}) -> void:
 	inspected.clear()
 	hud.hide_menu()
 	hud.set_paused(false)
-	hud.notify_message("25 seconds to prepare. Buy towers and queue troops for the opening push.")
+	hud.notify_message("25 seconds to prepare. Buy towers and deploy troops for the opening push.")
 	_update_hud()
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(hud) or match_model == null: return
+	_attack_sound_timer = maxf(0.0, _attack_sound_timer - delta)
 	if playing and not paused and match_model.phase != "ended":
 		for tick in range(speed):
 			match_model.step(minf(delta, 0.05))
@@ -154,7 +170,9 @@ func _consume_events() -> void:
 	for event in match_model.events:
 		if event.type == "message":
 			hud.notify_message(str(event.get("text", "")))
-		else: effects.consume(event)
+		else:
+			effects.consume(event)
+			if event.type == "shot": _sound_attack(event)
 	match_model.events.clear()
 
 func _sync_actors() -> void:
@@ -243,7 +261,11 @@ func _action(command: String, payload: Variant = null) -> void:
 		"skip":
 			if _can_command(): match_model.skip_prep()
 		"speed": speed = speed % 3 + 1
-		"sound": sound_enabled = not sound_enabled
+		"sound":
+			sound_enabled = not sound_enabled
+			if not sound_enabled:
+				tone_player.stop()
+				for voice in attack_voices: voice.stop()
 		"pause": _set_pause(not paused)
 		"resume":
 			if hud.menu_layer.visible:
@@ -254,6 +276,7 @@ func _action(command: String, payload: Variant = null) -> void:
 		"menu":
 			menu_previous_pause = paused
 			paused = true
+			for voice in attack_voices: voice.stream_paused = true
 			hud.set_paused(true)
 			hud.show_menu(profile, playing and match_model.phase != "ended")
 			_update_inspection()
@@ -262,6 +285,7 @@ func _action(command: String, payload: Variant = null) -> void:
 func _set_pause(value: bool) -> void:
 	if not playing or match_model.phase == "ended": return
 	paused = value
+	for voice in attack_voices: voice.stream_paused = value
 	hud.set_paused(value)
 	_update_hud()
 
@@ -414,7 +438,7 @@ func _update_hud() -> void:
 	var own_towers := 0
 	for tower in match_model.towers:
 		if tower.side == 0: own_towers += 1
-	hud.update_state({"money": player.money, "ai_money": enemy.money, "health": player.health, "max_health": player.max_health, "enemy_health": enemy.health, "enemy_max_health": enemy.max_health, "income": player.income, "phase": match_model.phase, "prep_remaining": match_model.prep_remaining, "elapsed": match_model.elapsed, "queue": match_model.queues[0].size(), "units": match_model.troop_counts(0), "ai_units": match_model.troop_counts(1), "towers": own_towers, "ai_towers": match_model.towers.size() - own_towers, "selected": _entity_info(match_model.get_tower(selected), "tower"), "inspected": inspected, "building": tower_kind if placing_tower else "", "tower_kind": tower_kind, "troop_kind": troop_kind, "paused": paused, "speed": speed, "difficulty": difficulty, "stats": profile, "winner": match_model.winner, "research": match_model.research[0], "ai_status": match_model.get("ai_status"), "sound": sound_enabled})
+	hud.update_state({"money": player.money, "ai_money": enemy.money, "health": player.health, "max_health": player.max_health, "enemy_health": enemy.health, "enemy_max_health": enemy.max_health, "income": player.income, "phase": match_model.phase, "prep_remaining": match_model.prep_remaining, "elapsed": match_model.elapsed, "units": match_model.troop_counts(0), "ai_units": match_model.troop_counts(1), "towers": own_towers, "ai_towers": match_model.towers.size() - own_towers, "selected": _entity_info(match_model.get_tower(selected), "tower"), "inspected": _find_inspected_target(), "building": tower_kind if placing_tower else "", "tower_kind": tower_kind, "troop_kind": troop_kind, "paused": paused, "speed": speed, "difficulty": difficulty, "stats": profile, "winner": match_model.winner, "research": match_model.research[0], "ai_status": match_model.get("ai_status"), "sound": sound_enabled})
 
 func _finish_match() -> void:
 	if result_saved: return
@@ -483,7 +507,45 @@ func _play(event: String) -> void:
 		tone_player.stream = tones[event]
 		tone_player.play()
 
+func _make_attack_tone(frequency: float, duration: float, noise_mix: float) -> AudioStreamWAV:
+	var count := int(22050 * duration)
+	var bytes := PackedByteArray()
+	bytes.resize(count * 2)
+	var phase := 0.0
+	var random := RandomNumberGenerator.new()
+	random.seed = 180
+	for i in range(count):
+		var progress := float(i) / count
+		phase += TAU * lerpf(frequency, frequency * 0.28, progress) / 22050.0
+		var attack := minf(1.0, float(i) / 90.0)
+		var envelope := attack * pow(1.0 - progress, 2.0)
+		var sample := (sin(phase) * (1.0 - noise_mix) + random.randf_range(-1, 1) * noise_mix) * envelope
+		bytes.encode_u16(i * 2, int(sample * 14000) & 65535)
+	var stream := AudioStreamWAV.new()
+	stream.mix_rate = 22050
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.data = bytes
+	return stream
+
+func _sound_attack(event: Dictionary) -> bool:
+	var source: String = event.get("source_type", "")
+	if source not in ["tower", "troop"] or not sound_enabled or not playing or paused or hud.menu_layer.visible:
+		return false
+	if _attack_sound_timer > 0 or attack_voices.is_empty(): return false
+	# Keep a busy battle audible without layering dozens of simultaneous hits.
+	_attack_sound_timer = 0.045
+	var voice := attack_voices[_attack_voice_index]
+	_attack_voice_index = (_attack_voice_index + 1) % attack_voices.size()
+	voice.stop()
+	voice.stream = attack_tones[source]
+	voice.pitch_scale = 0.85 if event.get("kind", "") in ["cannon", "hulk"] else 1.0
+	if DisplayServer.get_name() != "headless": voice.play()
+	return true
+
 func _exit_tree() -> void:
 	if is_instance_valid(tone_player):
 		tone_player.stop()
 		tone_player.stream = null
+	for voice in attack_voices:
+		voice.stop()
+		voice.stream = null

@@ -21,7 +21,6 @@ var player_label: Label
 var phase_label: Label
 var time_label: Label
 var forces_label: Label
-var queue_label: Label
 var detail_label: Label
 var detail_stats: Label
 var tip_label: Label
@@ -228,12 +227,11 @@ func _build_purchase_controls() -> void:
 	detail_stats = _label(self, "Place on an empty tile in your half.", Vector2(26, 780), Vector2(365, 23), 13, MUTED)
 	troop_detail_label = _label(self, "Troop / $10", Vector2(1050, 750), Vector2(350, 25), 19)
 	troop_detail_stats = _label(self, "HP 35 / Damage 7", Vector2(1050, 780), Vector2(350, 23), 13, MUTED)
-	queue_label = _label(self, "", Vector2(778, 811), Vector2(622, 25), 13, MUTED)
 	troop_description = _paragraph(self, "", Vector2(778, 848), Vector2(622, 36), 13, MUTED)
 	upgrade_button = _button(self, "Upgrade [U]", Vector2(26, 810), Vector2(137, 29), func(): action.emit("upgrade", null), 13)
 	sell_button = _button(self, "Sell [Del]", Vector2(171, 810), Vector2(105, 29), func(): action.emit("sell", null), 13)
 	target_button = _button(self, "Target: First", Vector2(284, 810), Vector2(179, 29), func(): action.emit("target", null), 13)
-	tip_label = _label(self, "Keep a balance between attack and defense.", Vector2(26, 809), Vector2(650, 29), 14, MUTED)
+	tip_label = _paragraph(self, Rules.TOWERS.sentry.description, Vector2(26, 807), Vector2(650, 36), 14, MUTED)
 	for i in range(3):
 		var kind: String = ["economy", "army", "fortify"][i]
 		var button := _button(self, kind.capitalize(), Vector2(26 + i*199, 848), Vector2(189, 29), func(): action.emit("research", kind), 13)
@@ -303,7 +301,7 @@ func _build_help() -> void:
 	_label(panel, "HOW TO PLAY", Vector2(36, 24), Vector2(928, 48), 32)
 	_paragraph(panel, "Your base is on the left. The AI's base is on the right. Spend the same currency on both offense and defense. The first base to reach zero health loses.", Vector2(36, 90), Vector2(928, 70), 20)
 	_paragraph(panel, "BUILD & DEFEND\n\nChoose a tower, then Buy Tower [B].\nClick an empty tile in your left half.\nThe preview turns green when placement is valid.\nThe middle route must stay clear.\nRight click / Esc cancels building.\n\nClick a tower to inspect it, upgrade [U],\nsell [Delete], or change target priority.", Vector2(36, 191), Vector2(446, 281), 17)
-	_paragraph(panel, "SEND & ATTACK\n\nChoose a troop [5-9], then Send [T].\nEach press sends one troop, with no cooldown.\nDuring preparation, purchases wait in a queue.\nAfter 25 seconds, both armies enter battle.\nTroops fight enemies, towers and the base.\n\nHover any troop or tower to see its stats.\nF  Speed     P / Esc  Pause\nSpace  Skip preparation / pause battle", Vector2(518, 191), Vector2(446, 281), 17)
+	_paragraph(panel, "SEND & ATTACK\n\nChoose a troop [5-9], then Send [T].\nEach press sends one troop, with no cooldown.\nTroops appear immediately during preparation.\nAfter 25 seconds, both armies enter battle.\nTroops fight enemies, towers and the base.\n\nHover any troop or tower to see its stats.\nF  Speed     P / Esc  Pause\nSpace  Skip preparation / pause battle", Vector2(518, 191), Vector2(446, 281), 17)
 	_paragraph(panel, "Income arrives continuously during combat. Research improves your economy, army and fortifications. Pause freezes battle while you inspect units. Win by destroying the opposing base.", Vector2(36, 494), Vector2(928, 72), 17, MUTED)
 	_button(panel, "Back to menu", Vector2(674, 586), Vector2(290, 40), _close_help, 18)
 
@@ -317,6 +315,9 @@ func _close_help() -> void:
 func show_menu(stats: Dictionary, can_resume: bool = false) -> void:
 	menu_layer.show()
 	inspection_panel.hide()
+	difficulty_picker.disabled = can_resume
+	if can_resume:
+		difficulty_picker.select(clampi(int(state.get("difficulty", 1)), 0, Rules.DIFFICULTIES.size() - 1))
 	resume_button.visible = can_resume
 	start_button.text = "NEW DUEL" if can_resume else "START DUEL"
 	help_layer.hide()
@@ -376,7 +377,6 @@ func update_state(s: Dictionary) -> void:
 		tower_buttons[kind].add_theme_stylebox_override("normal", _style(Color("484848") if tower_kind == kind else Color("2d2d2d"), Color("bababa") if tower_kind == kind else Color("5a5a5a")))
 	for kind in troop_buttons:
 		troop_buttons[kind].add_theme_stylebox_override("normal", _style(Color("484848") if troop_kind == kind else Color("2d2d2d"), Color("bababa") if troop_kind == kind else Color("5a5a5a")))
-	queue_label.text = "%d troops queued · One troop per press · No cooldown" % s.get("queue", 0)
 	var troop_spec: Dictionary = Rules.TROOPS[troop_kind]
 	var army_level: int = int(s.get("research", {}).get("army", 0))
 	var army_multiplier: float = 1.0 + army_level * 0.15
@@ -417,7 +417,7 @@ func _update_selection(selected: Dictionary, building: String, tower_kind: Strin
 	elif not building.is_empty():
 		detail_label.text = "Placing %s" % Rules.TOWERS[building].get("name", building)
 		detail_stats.text = "Green = valid / Red = blocked / Left half only"
-		tip_label.text = "Click to place. Keep building, or cancel with Esc."
+		tip_label.text = Rules.TOWERS[building].description
 	elif not state.get("inspected", {}).is_empty():
 		var inspected: Dictionary = state.inspected
 		var is_tower: bool = inspected.get("entity_type", "troop") == "tower"
@@ -431,7 +431,7 @@ func _update_selection(selected: Dictionary, building: String, tower_kind: Strin
 		var spec: Dictionary = Rules.TOWERS[tower_kind]
 		detail_label.text = "%s / $%d" % [spec.get("name", tower_kind), spec.cost]
 		detail_stats.text = "HP %d / Damage %d / Range %.1f" % [spec.get("hp",0), spec.get("damage",0), spec.get("range",0)]
-		tip_label.text = "Build to defend. Send troops to win."
+		tip_label.text = spec.description
 
 func show_result(winner: int, stats: Dictionary) -> void:
 	help_layer.hide()

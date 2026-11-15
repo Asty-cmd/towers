@@ -33,7 +33,7 @@ func step(match_state: RefCounted, dt: float) -> void:
 			_build(m, own, ["sentry", "cannon", "frost", "sniper", "sentry"][own.size()])
 		elif m.research[1].economy == 0 and m.players[1].money >= 150:
 			m.buy_research(1, "economy")
-		elif m.queues[1].size() < 5 + difficulty * 2:
+		elif m.troop_counts(1) < 5 + difficulty * 2:
 			m.send_troop(1, "soldier")
 		return
 	if incoming >= 3 or own.size() < 3:
