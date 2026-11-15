@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bu5ndgc62by8o"]
 
-[ext_resource type="Script" uid="uid://coy10o25w0iyw" path="res://scenes/ui/hud.gd" id="1_0mwgc"]
+[ext_resource type="Script" path="res://scenes/ui/duel_hud.gd" id="1_0mwgc"]
 
 [node name="HUD" type="Control" unique_id=1440360327]
 layout_mode = 3
@@ -65,7 +65,3 @@ offset_right = 836.0
 offset_bottom = 616.0
 theme_override_font_sizes/font_size = 24
 text = "Send Troop - $10"
-
-[connection signal="pressed" from="BuyTowerButton" to="." method="_on_buy_tower_button_pressed"]
-[connection signal="pressed" from="CancelTowerButton" to="." method="_on_buy_tower_button_pressed"]
-[connection signal="pressed" from="SendTroopButton" to="." method="_on_send_troop_button_pressed"]

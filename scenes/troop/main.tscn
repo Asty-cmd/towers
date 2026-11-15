@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://b343o787osoqu"]
 
-[ext_resource type="Script" uid="uid://bffhfxxck1cbt" path="res://scenes/troop/main.gd" id="1_3lgeb"]
-[ext_resource type="PackedScene" uid="uid://bu5ndgc62by8o" path="res://scenes/ui/hud.tscn" id="2_3lgeb"]
+[ext_resource type="Script" path="res://scenes/troop/duel_main.gd" id="1_3lgeb"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2_3lgeb"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_cbpws"]
 size = Vector3(2, 8, 1)

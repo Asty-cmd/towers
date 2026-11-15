@@ -1,15 +1,12 @@
 [gd_scene format=3 uid="uid://gyg0k01vgihh"]
 
+[ext_resource type="Script" path="res://scenes/tower/tower.gd" id="1"]
+
 [sub_resource type="BoxMesh" id="BoxMesh_cbpws"]
 size = Vector3(1, 3, 1)
 
 [node name="Tower" type="Node3D" unique_id=488653753]
+script = ExtResource("1")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=20059288]
 mesh = SubResource("BoxMesh_cbpws")
-
-[node name="AttackRange" type="Area3D" parent="." unique_id=1243369079]
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="AttackRange" unique_id=1321573301]
-
-[node name="AttackTimer" type="Timer" parent="." unique_id=1482994831]
