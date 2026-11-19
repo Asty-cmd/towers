@@ -51,7 +51,18 @@ The **hamburger icon** opens the menu and freezes the match. Sound and How to Pl
 
 Research lasts for the current match and has three levels. **Economy** adds $3 income per second per level. **Army** adds 15% health and damage per level to newly deployed troops. **Fortify** adds 20% tower health and 10% tower damage per level. Prices increase with each research level.
 
-All five opponents use the same Veteran-level decision-making: they build defenses, send mixed armies, research improvements, and upgrade their towers. All troop and tower types and all three research categories are available to the AI.
+## AI opponents
+
+Every opponent makes one decision per game second during preparation and battle. Recruit earns normal income. Regular, Veteran, Elite, and Master earn 2×, 3×, 4×, and 5× income respectively.
+
+| Towers the AI owns | Buy research | Build a tower | Upgrade a tower | Send one troop | Do nothing |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0–4 | 20% | 20% | 10% | 30% | 20% |
+| 5 or more | 20% | 10% | 20% | 30% | 20% |
+
+Each tower type, troop type, or research category has an equal chance within its own action. For an upgrade, each tower the AI owns has an equal chance. If the chosen action is unaffordable or unavailable, the AI waits until its next decision.
+
+At the tower limit, the AI must already have enough cash for the chosen tower. It then sells the tower with the lowest percentage of health remaining and builds the replacement on a legal tile, which may be somewhere else.
 
 ## ELO
 
