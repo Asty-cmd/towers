@@ -34,6 +34,8 @@ func _decide(m: RefCounted) -> void:
 		if m.buy_research(1, kind):
 			status = "Researched %s" % Rules.RESEARCH[kind].name
 	elif roll < build_cutoff:
+		if m.is_sudden_death():
+			return
 		var kind: String = _pick(Rules.TOWERS.keys())
 		if _build(m, own_towers, kind):
 			status = "Built %s" % Rules.TOWERS[kind].name

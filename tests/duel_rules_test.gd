@@ -121,6 +121,7 @@ func _initialize() -> void:
 	_decision_timing_test()
 	_failed_decision_tests()
 	_replacement_test()
+	_sudden_death_test()
 	print("DUEL RULES: ", "PASS" if failures == 0 else "FAIL", " (", checks, " checks, ", failures, " failures)")
 	quit(0 if failures == 0 else 1)
 
@@ -248,19 +249,27 @@ func _weighted_decision_tests() -> void:
 		for count in [4, 5]:
 			for mode in range(Rules.DIFFICULTIES.size()):
 				var m = _ai_match(seed_value, count, mode)
-				if (roll + mode) % 2 == 0:
+				var scenario: int = (roll + mode) % 3
+				if scenario > 0:
 					m.skip_prep()
 					m.events.clear()
+				if scenario == 2:
+					m.elapsed = Rules.SUDDEN_DEATH_TIME
 				expected.seed = seed_value
 				expected.randi_range(0, 99)
 				m.ai.step(m, 1.0)
 				var valid := false
+				var expected_events := 1
 				if roll < 20:
 					var kind: String = Rules.RESEARCH.keys()[expected.randi_range(0, Rules.RESEARCH.size() - 1)]
 					valid = m.research[1][kind] == 1
 				elif roll < (40 if count < 5 else 30):
-					var kind: String = Rules.TOWERS.keys()[expected.randi_range(0, Rules.TOWERS.size() - 1)]
-					valid = m.players[1].built == count + 1 and m.towers.back().kind == kind
+					if scenario == 2:
+						expected_events = 0
+						valid = m.players[1].built == count
+					else:
+						var kind: String = Rules.TOWERS.keys()[expected.randi_range(0, Rules.TOWERS.size() - 1)]
+						valid = m.players[1].built == count + 1 and m.towers.back().kind == kind
 				elif roll < 50:
 					var index := expected.randi_range(0, count - 1)
 					valid = m.towers[index + 1].level == 2
@@ -268,8 +277,9 @@ func _weighted_decision_tests() -> void:
 					var kind: String = Rules.TROOPS.keys()[expected.randi_range(0, Rules.TROOPS.size() - 1)]
 					valid = m.troops.size() == 1 and m.troops[0].kind == kind
 				else:
+					expected_events = 0
 					valid = m.events.is_empty()
-				check(valid and m.events.size() == (1 if roll < 80 else 0),
+				check(valid and m.events.size() == expected_events,
 					"roll %d at rank %d with %d towers makes the expected single decision" % [roll, mode, count])
 
 func _decision_timing_test() -> void:
@@ -345,6 +355,40 @@ func _replacement_test() -> void:
 	check(m.get_tower(weakest.id).is_empty() and m.towers.size() == Rules.TOWER_LIMIT + 1 and m.towers.back().kind == "sniper",
 		"replacement removes the owned tower with the lowest remaining health fraction")
 	check(m.players[1].money == floor(weakest.invested * 0.7), "replacement credits the usual sale refund and pays the full purchase price")
+
+func _sudden_death_test() -> void:
+	var m = fresh()
+	m.step(24.0)
+	m.skip_prep()
+	m.step(599.95)
+	check(not m.is_sudden_death(), "preparation time does not count toward the ten-minute cutoff")
+	for side in range(2):
+		var x := -1 if side == 0 else 1
+		check(m.buy_tower(side, "sentry", Vector2i(x, 1)), "both sides can still build just before 10:00")
+	m.step(0.05)
+	check(m.is_sudden_death() and m.winner == -1, "sudden death begins at exactly ten battle minutes")
+	for side in range(2):
+		var x := -1 if side == 0 else 1
+		var cell := Vector2i(x, 2)
+		var cash: float = m.players[side].money
+		check(not m.can_build(side, cell) and not m.buy_tower(side, "sentry", cell), "sudden death blocks new towers for either side")
+		check(m.players[side].money == cash and m.players[side].built == 1, "rejected construction costs no cash and creates no tower")
+		check(m.upgrade_tower(side, m.towers[side].id) and m.towers[side].level == 2, "existing towers can still upgrade")
+		check(m.buy_research(side, "army") and m.send_troop(side, "soldier"), "research and troop purchases continue")
+
+	# Schedule a funded, at-capacity build on the very tick that starts sudden death.
+	m = _ai_match(_decision_seed(20), Rules.TOWER_LIMIT)
+	m.skip_prep()
+	m.elapsed = 599.0
+	m.events.clear()
+	var tower_id: int = m.towers[1].id
+	m.towers[1].hp = 1.0
+	var spent: float = m.players[1].spent
+	m.step(1.0)
+	check(m.is_sudden_death() and m.players[1].spent == spent and m.players[1].built == Rules.TOWER_LIMIT,
+		"the AI spends nothing on a build rolled at the ten-minute cutoff")
+	check(not m.get_tower(tower_id).is_empty() and m.towers.size() == Rules.TOWER_LIMIT + 1,
+		"the AI keeps its weakest tower when a replacement build becomes an idle turn")
 
 func check(value: bool, description: String) -> void:
 	checks += 1

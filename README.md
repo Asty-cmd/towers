@@ -8,7 +8,7 @@ Reopen `project.godot` in Godot 4.7.2 and press **F5**. Choose Recruit (200 ELO)
 
 Use the opening **25 seconds** to place towers and purchase troops for your opening attack. Press **Space** or **Ready** to end preparation early. During battle, you earn **$8 per second** before research bonuses. Defeated troops pay bounties, and damaging or destroying enemy towers also earns money.
 
-Destroy the opposing base to win. There is no sudden death, health reduction, or time-limit tiebreaker: the fight continues until a base reaches zero HP. Both base bars display remaining and maximum health as numbers.
+At **10:00 on the battle clock**, sudden death closes tower construction for both sides. You can still upgrade existing towers, buy research, and send troops. Bases take damage from combat, and the fight continues until a base reaches zero HP. Both base bars display remaining and maximum health as numbers.
 
 ## Towers
 
@@ -60,9 +60,11 @@ Every opponent makes one decision per game second during preparation and battle.
 | 0–4 | 20% | 20% | 10% | 30% | 20% |
 | 5 or more | 20% | 10% | 20% | 30% | 20% |
 
+During sudden death, a tower-build roll makes the AI sit out that second, even at the tower limit. The chance of an idle roll rises to 40% with fewer than five towers and 30% with five or more.
+
 Each tower type, troop type, or research category has an equal chance within its own action. For an upgrade, each tower the AI owns has an equal chance. If the chosen action is unaffordable or unavailable, the AI waits until its next decision.
 
-At the tower limit, the AI must already have enough cash for the chosen tower. It then sells the tower with the lowest percentage of health remaining and builds the replacement on a legal tile, which may be somewhere else.
+Before sudden death, an AI at the tower limit must already have enough cash for the chosen tower. It then sells the tower with the lowest percentage of health remaining and builds the replacement on a legal tile, which may be somewhere else.
 
 ## ELO
 

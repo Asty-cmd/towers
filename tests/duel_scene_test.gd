@@ -221,12 +221,32 @@ func run_checks() -> void:
 	check(not game.paused and game.speed == 1 and not game.hud.result_layer, "Restart clears overlays and speed")
 	game.start_match({"difficulty": 4})
 	check(game.difficulty == 0 and game.match_model.difficulty == 0, "Ongoing duel cannot change difficulty through start options")
+	_check_sudden_death_controls(game)
 	_check_elo_results(game)
 	DirAccess.remove_absolute(game.save_path)
 	game.queue_free()
 	await process_frame
 	print("Scene integration: ", checks, " checks / ", failures, " failures")
 	quit(0 if failures == 0 else 1)
+
+func _check_sudden_death_controls(game: Node) -> void:
+	game.match_model.ai_enabled = false
+	game._action("skip")
+	game.match_model.elapsed = 599.95
+	tap(game, KEY_B)
+	check(game.place_tower(Vector2i(-2, 1)) and game.placing_tower, "placement can remain active just before sudden death")
+	game._process(0.05)
+	game._update_hud()
+	check(game.hud.phase_label.text == "SUDDEN DEATH" and game.hud.buy_button.disabled,
+		"the ten-minute transition is visible and disables Buy Tower")
+	check(not game.placing_tower, "the ten-minute transition cancels active placement")
+	tap(game, KEY_B)
+	check(not game.placing_tower and not game.place_tower(Vector2i(-2, 2)), "sudden death blocks the build shortcut and placement")
+	game.selected = game.match_model.towers[0].id
+	game._update_hud()
+	check(game.hud.upgrade_button.visible and not game.hud.upgrade_button.disabled, "tower upgrades remain available in sudden death")
+	game.hud.upgrade_button.pressed.emit()
+	check(game.match_model.towers[0].level == 2, "the upgrade control still upgrades an existing tower")
 
 func check_preview(game: Node, rank: int) -> void:
 	var current: int = game.profile.elo

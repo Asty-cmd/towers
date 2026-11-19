@@ -2,6 +2,7 @@ extends RefCounted
 ## Shared, symmetric prices and combat rules for the player and AI.
 const GRID_HALF_SIZE := Vector2i(7, 3)
 const TOWER_LIMIT := 18
+const SUDDEN_DEATH_TIME := 600.0 # Battle seconds
 const TOWERS: Dictionary = {
 	"sentry": {"name": "Tower", "description": "The original $50 tower. Reliable single-target defense.", "cost": 50, "hp": 150.0, "damage": 12.0, "interval": 0.8, "range": 7.0, "splash": 0.0, "slow": 0.0, "color": Color("292929")},
 	"cannon": {"name": "Cannon", "description": "Heavy shells damage groups of troops.", "cost": 100, "hp": 190.0, "damage": 28.0, "interval": 1.8, "range": 7.5, "splash": 2.0, "slow": 0.0, "color": Color("3a3430")},

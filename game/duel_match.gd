@@ -28,8 +28,11 @@ func _init(mode: int = 0, seed_value: int = randi()) -> void:
 	players[1].income *= Rules.AI_INCOME_MULTIPLIERS[difficulty]
 	ai = Brain.new(difficulty, seed_value)
 
+func is_sudden_death() -> bool:
+	return phase == "battle" and elapsed >= Rules.SUDDEN_DEATH_TIME
+
 func can_build(side: int, cell: Vector2i) -> bool:
-	if side not in [0, 1] or phase == "ended": return false
+	if side not in [0, 1] or phase == "ended" or is_sudden_death(): return false
 	if absi(cell.x) > Rules.GRID_HALF_SIZE.x or absi(cell.y) > Rules.GRID_HALF_SIZE.y or cell.y == 0: return false
 	if (side == 0 and cell.x >= 0) or (side == 1 and cell.x <= 0): return false
 	var total := 0
@@ -39,6 +42,7 @@ func can_build(side: int, cell: Vector2i) -> bool:
 	return total < Rules.TOWER_LIMIT
 
 func buy_tower(side: int, kind: String, cell: Vector2i) -> bool:
+	if is_sudden_death(): return _fail("Tower building is closed during sudden death.")
 	if not Rules.TOWERS.has(kind) or not can_build(side, cell): return _fail("Build on an empty tile in your own territory. Keep the route clear.")
 	var stats: Dictionary = Rules.tower_stats(kind)
 	if not _pay(side, stats.cost): return false
@@ -128,6 +132,9 @@ func step(dt: float) -> void:
 func _tick(dt: float) -> void:
 	if phase == "battle":
 		elapsed += dt
+		# Snap frame-time rounding at 10:00 before the AI takes its turn.
+		if absf(elapsed - Rules.SUDDEN_DEATH_TIME) < 1e-7:
+			elapsed = Rules.SUDDEN_DEATH_TIME
 		for side in range(2):
 			players[side].money = minf(9999.0, players[side].money + players[side].income * dt)
 	if ai_enabled:

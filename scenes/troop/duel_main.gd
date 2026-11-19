@@ -156,6 +156,9 @@ func _process(delta: float) -> void:
 			match_model.step(minf(delta, 0.05))
 			_consume_events()
 			effects.advance(minf(delta, 0.05))
+		if placing_tower and match_model.is_sudden_death():
+			placing_tower = false
+			ui_timer = 0.0
 		_sync_actors()
 		if match_model.phase == "ended": _finish_match()
 	_update_preview()
@@ -203,7 +206,7 @@ func _sync_actors() -> void:
 			troop_nodes.erase(id)
 
 func _choose_build() -> void:
-	if not _can_command(): return
+	if not _can_command() or match_model.is_sudden_death(): return
 	placing_tower = not placing_tower
 	selected = -1
 	inspected_target = -1
@@ -211,7 +214,7 @@ func _choose_build() -> void:
 	_update_hud()
 
 func place_tower(cell: Vector2i) -> bool:
-	if not _can_command(): return false
+	if not _can_command() or match_model.is_sudden_death(): return false
 	if not match_model.buy_tower(0, tower_kind, cell):
 		hud.notify_message("Cannot build here: check your territory, the route, occupancy and funds.", Color("efb3a9"))
 		_play("error")
@@ -437,7 +440,7 @@ func _update_hud() -> void:
 	var own_towers := 0
 	for tower in match_model.towers:
 		if tower.side == 0: own_towers += 1
-	hud.update_state({"money": player.money, "ai_money": enemy.money, "health": player.health, "max_health": player.max_health, "enemy_health": enemy.health, "enemy_max_health": enemy.max_health, "income": player.income, "phase": match_model.phase, "prep_remaining": match_model.prep_remaining, "elapsed": match_model.elapsed, "units": match_model.troop_counts(0), "ai_units": match_model.troop_counts(1), "towers": own_towers, "ai_towers": match_model.towers.size() - own_towers, "selected": _entity_info(match_model.get_tower(selected), "tower"), "inspected": _find_inspected_target(), "building": tower_kind if placing_tower else "", "tower_kind": tower_kind, "troop_kind": troop_kind, "paused": paused, "speed": speed, "difficulty": difficulty, "stats": profile, "winner": match_model.winner, "research": match_model.research[0], "ai_status": match_model.get("ai_status"), "sound": sound_enabled})
+	hud.update_state({"money": player.money, "ai_money": enemy.money, "health": player.health, "max_health": player.max_health, "enemy_health": enemy.health, "enemy_max_health": enemy.max_health, "income": player.income, "phase": match_model.phase, "sudden_death": match_model.is_sudden_death(), "prep_remaining": match_model.prep_remaining, "elapsed": match_model.elapsed, "units": match_model.troop_counts(0), "ai_units": match_model.troop_counts(1), "towers": own_towers, "ai_towers": match_model.towers.size() - own_towers, "selected": _entity_info(match_model.get_tower(selected), "tower"), "inspected": _find_inspected_target(), "building": tower_kind if placing_tower else "", "tower_kind": tower_kind, "troop_kind": troop_kind, "paused": paused, "speed": speed, "difficulty": difficulty, "stats": profile, "winner": match_model.winner, "research": match_model.research[0], "ai_status": match_model.get("ai_status"), "sound": sound_enabled})
 
 func _finish_match() -> void:
 	if result_saved: return
