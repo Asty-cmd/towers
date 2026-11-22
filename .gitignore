@@ -1,3 +1,8 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# Local test and capture output
+duel-*.png
+tests/.validation_profile.json
+coverage/
