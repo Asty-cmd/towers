@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://match/match.gd" id="1_match"]
+[ext_resource type="Resource" path="res://data/rules.tres" id="2_rules"]
+[ext_resource type="PackedScene" path="res://levels/duel_01.tscn" id="3_level"]
+[ext_resource type="Script" path="res://match/ai_player.gd" id="4_ai"]
+[ext_resource type="Script" path="res://entities/effects.gd" id="5_effects"]
+[ext_resource type="Script" path="res://match/player_controller.gd" id="6_controller"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="7_hud"]
+
+[sub_resource type="StandardMaterial3D" id="Material_shot"]
+shading_mode = 0
+albedo_color = Color(0.714, 0.776, 0.831, 1)
+
+[sub_resource type="SphereMesh" id="Mesh_shot"]
+material = SubResource("Material_shot")
+radius = 0.11
+height = 0.22
+radial_segments = 8
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="Material_blast"]
+shading_mode = 0
+albedo_color = Color(0.722, 0.639, 0.529, 1)
+
+[sub_resource type="SphereMesh" id="Mesh_blast"]
+material = SubResource("Material_blast")
+radius = 0.22
+height = 0.44
+radial_segments = 8
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="Ghost_valid"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.18, 0.6, 0.2, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="Ghost_invalid"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.65, 0.2, 0.18, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="Ring_material"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.65, 0.75, 0.9, 0.35)
+
+[sub_resource type="TorusMesh" id="Ring_mesh"]
+material = SubResource("Ring_material")
+inner_radius = 0.985
+outer_radius = 1.0
+rings = 64
+ring_segments = 6
+
+[node name="Match" type="Node" node_paths=PackedStringArray("ai", "battlefield", "units")]
+script = ExtResource("1_match")
+rules = ExtResource("2_rules")
+level_scene = ExtResource("3_level")
+ai = NodePath("Ai")
+battlefield = NodePath("Battlefield")
+units = NodePath("Battlefield/Units")
+
+[node name="Ai" type="Node" parent="."]
+script = ExtResource("4_ai")
+
+[node name="Battlefield" type="Node3D" parent="."]
+
+[node name="Units" type="Node3D" parent="Battlefield"]
+
+[node name="Effects" type="Node3D" parent="Battlefield" node_paths=PackedStringArray("match_node")]
+script = ExtResource("5_effects")
+match_node = NodePath("../..")
+shot_mesh = SubResource("Mesh_shot")
+blast_mesh = SubResource("Mesh_blast")
+
+[node name="PlayerController" type="Node3D" parent="." node_paths=PackedStringArray("match_node", "ghost_root", "range_ring")]
+script = ExtResource("6_controller")
+match_node = NodePath("..")
+ghost_material = SubResource("Ghost_valid")
+invalid_ghost_material = SubResource("Ghost_invalid")
+ghost_root = NodePath("Ghost")
+range_ring = NodePath("RangeRing")
+
+[node name="Ghost" type="Node3D" parent="PlayerController"]
+visible = false
+
+[node name="RangeRing" type="MeshInstance3D" parent="PlayerController"]
+visible = false
+cast_shadow = 0
+mesh = SubResource("Ring_mesh")
+
+[node name="Hud" parent="." node_paths=PackedStringArray("match_node", "controller") instance=ExtResource("7_hud")]
+match_node = NodePath("..")
+controller = NodePath("../PlayerController")
+

@@ -1,0 +1,103 @@
+[gd_scene format=3 uid="uid://pryu4frjwxgx"]
+
+[sub_resource type="StandardMaterial3D" id="Material_ground"]
+albedo_color = Color(0.286, 0.286, 0.286, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+material = SubResource("Material_ground")
+size = Vector3(2, 0.2, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape_plate"]
+size = Vector3(2, 0.2, 2)
+
+[sub_resource type="StandardMaterial3D" id="Material_lane"]
+albedo_color = Color(0.7131275, 0.5268329, 0.022000952, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lane"]
+material = SubResource("Material_lane")
+size = Vector3(2, 0.2, 2)
+
+[sub_resource type="StandardMaterial3D" id="Material_pad_blue"]
+albedo_color = Color(0.29, 0.31, 0.337, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pad_blue"]
+material = SubResource("Material_pad_blue")
+size = Vector3(2, 0.2, 2)
+
+[sub_resource type="StandardMaterial3D" id="Material_pad_red"]
+albedo_color = Color(0.337, 0.302, 0.298, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pad_red"]
+material = SubResource("Material_pad_red")
+size = Vector3(2, 0.2, 2)
+
+[sub_resource type="StandardMaterial3D" id="Material_blocked"]
+albedo_color = Color(0.227, 0.227, 0.227, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_blocked"]
+material = SubResource("Material_blocked")
+size = Vector3(2, 1, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape_blocked"]
+size = Vector3(2, 1, 2)
+
+[node name="Tiles" type="Node3D" unique_id=47280342]
+
+[node name="Slot1" type="Node3D" parent="." unique_id=1987082813]
+
+[node name="ground" type="MeshInstance3D" parent="Slot1" unique_id=664771544]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+mesh = SubResource("BoxMesh_ground")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="Slot1/ground" unique_id=973558917]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Slot1/ground/StaticBody3D" unique_id=1795873545]
+shape = SubResource("BoxShape_plate")
+
+[node name="Slot2" type="Node3D" parent="." unique_id=1197895600]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 0)
+
+[node name="lane" type="MeshInstance3D" parent="Slot2" unique_id=1432929416]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+mesh = SubResource("BoxMesh_lane")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="Slot2/lane" unique_id=1528009236]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Slot2/lane/StaticBody3D" unique_id=1814689183]
+shape = SubResource("BoxShape_plate")
+
+[node name="Slot3" type="Node3D" parent="." unique_id=962143856]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 0)
+
+[node name="pad_blue" type="MeshInstance3D" parent="Slot3" unique_id=1337406312]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+mesh = SubResource("BoxMesh_pad_blue")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="Slot3/pad_blue" unique_id=2146815205]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Slot3/pad_blue/StaticBody3D" unique_id=1386239283]
+shape = SubResource("BoxShape_plate")
+
+[node name="Slot4" type="Node3D" parent="." unique_id=512368998]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0, 0)
+
+[node name="pad_red" type="MeshInstance3D" parent="Slot4" unique_id=294448431]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+mesh = SubResource("BoxMesh_pad_red")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="Slot4/pad_red" unique_id=875355778]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Slot4/pad_red/StaticBody3D" unique_id=2061959243]
+shape = SubResource("BoxShape_plate")
+
+[node name="Slot5" type="Node3D" parent="." unique_id=1274790455]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, 0)
+
+[node name="blocked" type="MeshInstance3D" parent="Slot5" unique_id=2035293200]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+mesh = SubResource("BoxMesh_blocked")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="Slot5/blocked" unique_id=865745677]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Slot5/blocked/StaticBody3D" unique_id=856953769]
+shape = SubResource("BoxShape_blocked")

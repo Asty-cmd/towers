@@ -1,0 +1,275 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/main_menu.gd" id="1_menu"]
+[ext_resource type="Theme" path="res://ui/theme.tres" id="2_theme"]
+[ext_resource type="Resource" path="res://data/rules.tres" id="3_rules"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_menu")
+rules = ExtResource("3_rules")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.1, 0.1, 0.1, 0.75)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="MainPanel" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+theme_type_variation = &"OverlayPanel"
+
+[node name="Content" type="VBoxContainer" parent="Center/MainPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Center/MainPanel/Content"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "FRONTLINE: DUEL"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="Center/MainPanel/Content"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Build towers. Send troops. Destroy the enemy base."
+horizontal_alignment = 1
+
+[node name="LevelRow" type="HBoxContainer" parent="Center/MainPanel/Content"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/MainPanel/Content/LevelRow"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "Level"
+
+[node name="Level" type="OptionButton" parent="Center/MainPanel/Content/LevelRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+
+[node name="DifficultyRow" type="HBoxContainer" parent="Center/MainPanel/Content"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Center/MainPanel/Content/DifficultyRow"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "Difficulty"
+
+[node name="Difficulty" type="OptionButton" parent="Center/MainPanel/Content/DifficultyRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+
+[node name="EloPreview" type="Label" parent="Center/MainPanel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "If you win: 216 ELO (+16)
+If you lose: 184 ELO (-16)"
+horizontal_alignment = 1
+
+[node name="Record" type="Label" parent="Center/MainPanel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "0 wins / 0 losses | ELO 200"
+horizontal_alignment = 1
+
+[node name="Start" type="Button" parent="Center/MainPanel/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+focus_mode = 0
+text = "START DUEL"
+
+[node name="Resume" type="Button" parent="Center/MainPanel/Content"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+focus_mode = 0
+text = "RESUME"
+
+[node name="Footer" type="HBoxContainer" parent="Center/MainPanel/Content"]
+layout_mode = 2
+
+[node name="Help" type="Button" parent="Center/MainPanel/Content/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "How to play"
+
+[node name="HelpPanel" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(860, 0)
+layout_mode = 2
+theme_type_variation = &"OverlayPanel"
+
+[node name="Content" type="VBoxContainer" parent="Center/HelpPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Center/HelpPanel/Content"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "HOW TO PLAY"
+horizontal_alignment = 1
+
+[node name="Intro" type="Label" parent="Center/HelpPanel/Content"]
+layout_mode = 2
+text = "Your base is on the left. The AI's base is on the right. Spend the same currency on both offense and defense. The first base to reach zero health loses."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Columns" type="HBoxContainer" parent="Center/HelpPanel/Content"]
+layout_mode = 2
+theme_override_constants/separation = 32
+
+[node name="Build" type="VBoxContainer" parent="Center/HelpPanel/Content/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Title" type="Label" parent="Center/HelpPanel/Content/Columns/Build"]
+layout_mode = 2
+theme_type_variation = &"BlueLabel"
+text = "BUILD & DEFEND"
+
+[node name="Text" type="Label" parent="Center/HelpPanel/Content/Columns/Build"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Choose a tower, then Buy Tower [B].
+Click an empty tile in your left half.
+The preview turns green when placement is valid.
+The middle route must stay clear.
+Right click / Esc cancels building.
+Click a tower to inspect it, upgrade [U], sell [Delete], or change target priority."
+autowrap_mode = 3
+
+[node name="Send" type="VBoxContainer" parent="Center/HelpPanel/Content/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Title" type="Label" parent="Center/HelpPanel/Content/Columns/Send"]
+layout_mode = 2
+theme_type_variation = &"RedLabel"
+text = "SEND & ATTACK"
+
+[node name="Text" type="Label" parent="Center/HelpPanel/Content/Columns/Send"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Choose a troop [5-9], then Send [T].
+Each press sends one troop, with no cooldown.
+Troops appear immediately during preparation.
+After 25 seconds, both armies enter battle.
+Troops fight enemies, towers and the base.
+Hover any troop or tower to see its stats."
+autowrap_mode = 3
+
+[node name="Keys" type="Label" parent="Center/HelpPanel/Content"]
+layout_mode = 2
+text = "F  Speed        P / Esc  Pause        Space  Skip preparation / pause battle"
+horizontal_alignment = 1
+
+[node name="Footer" type="Label" parent="Center/HelpPanel/Content"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Income arrives continuously during combat. Research improves your economy, army and fortifications. Pause freezes battle while you inspect units. At 10:00, sudden death closes tower building for both sides. Existing towers can still be upgraded."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="HelpBack" type="Button" parent="Center/HelpPanel/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Back to menu"
+
+[node name="ResultPanel" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+theme_type_variation = &"OverlayPanel"
+
+[node name="Content" type="VBoxContainer" parent="Center/ResultPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ResultTitle" type="Label" parent="Center/ResultPanel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "VICTORY"
+horizontal_alignment = 1
+
+[node name="ResultElo" type="Label" parent="Center/ResultPanel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "ELO 200 -> 216 (+16)"
+horizontal_alignment = 1
+
+[node name="ResultStats" type="Label" parent="Center/ResultPanel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Duration 4:12
+Towers built 6   Troops sent 23
+Kills 31   Damage 4120"
+horizontal_alignment = 1
+
+[node name="HistoryTitle" type="Label" parent="Center/ResultPanel/Content"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "RECENT MATCHES"
+horizontal_alignment = 1
+
+[node name="History" type="Label" parent="Center/ResultPanel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Win vs Recruit  +16"
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="Center/ResultPanel/Content"]
+layout_mode = 2
+
+[node name="PlayAgain" type="Button" parent="Center/ResultPanel/Content/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Play again"
+
+[node name="ResultMenu" type="Button" parent="Center/ResultPanel/Content/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Menu"

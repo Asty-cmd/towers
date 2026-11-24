@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="GameRules" format=3 uid="uid://bkcxc58ov48ff"]
+
+[ext_resource type="Script" uid="uid://dgb7g6ymntq06" path="res://data/game_rules.gd" id="1_rules"]
+[ext_resource type="Script" uid="uid://drgwv0dfsj2fo" path="res://data/research.gd" id="2_research"]
+[ext_resource type="Script" uid="uid://blwy8j60jp28e" path="res://data/difficulty.gd" id="3_difficulty"]
+[ext_resource type="PackedScene" path="res://entities/towers/sentry.tscn" id="4_sentry"]
+[ext_resource type="PackedScene" path="res://entities/towers/cannon.tscn" id="5_cannon"]
+[ext_resource type="PackedScene" path="res://entities/towers/frost.tscn" id="6_frost"]
+[ext_resource type="PackedScene" path="res://entities/towers/sniper.tscn" id="7_sniper"]
+[ext_resource type="PackedScene" path="res://entities/troops/soldier.tscn" id="8_soldier"]
+[ext_resource type="PackedScene" path="res://entities/troops/runner.tscn" id="9_runner"]
+[ext_resource type="PackedScene" path="res://entities/troops/hulk.tscn" id="10_hulk"]
+[ext_resource type="PackedScene" path="res://entities/troops/sapper.tscn" id="11_sapper"]
+[ext_resource type="PackedScene" path="res://entities/troops/ranger.tscn" id="12_ranger"]
+
+[sub_resource type="Resource" id="Difficulty_recruit"]
+script = ExtResource("3_difficulty")
+
+[sub_resource type="Resource" id="Difficulty_regular"]
+script = ExtResource("3_difficulty")
+display_name = "Regular"
+elo = 400
+ai_income_multiplier = 2.0
+
+[sub_resource type="Resource" id="Difficulty_veteran"]
+script = ExtResource("3_difficulty")
+display_name = "Veteran"
+elo = 600
+ai_income_multiplier = 3.0
+
+[sub_resource type="Resource" id="Difficulty_elite"]
+script = ExtResource("3_difficulty")
+display_name = "Elite"
+elo = 800
+ai_income_multiplier = 4.0
+
+[sub_resource type="Resource" id="Difficulty_master"]
+script = ExtResource("3_difficulty")
+display_name = "Master"
+elo = 1000
+ai_income_multiplier = 5.0
+
+[sub_resource type="Resource" id="Research_economy"]
+script = ExtResource("2_research")
+id = &"economy"
+display_name = "Income"
+description = "+3 income per second each level."
+base_cost = 100
+income = 3.0
+
+[sub_resource type="Resource" id="Research_army"]
+script = ExtResource("2_research")
+id = &"army"
+display_name = "Army"
+description = "+15% troop health and damage each level."
+troop_health = 0.15
+troop_damage = 0.15
+
+[sub_resource type="Resource" id="Research_fortify"]
+script = ExtResource("2_research")
+id = &"fortify"
+display_name = "Fortify"
+description = "+20% tower health and +10% tower damage each level."
+tower_health = 0.2
+tower_damage = 0.1
+
+[resource]
+script = ExtResource("1_rules")
+towers = Array[PackedScene]([ExtResource("4_sentry"), ExtResource("5_cannon"), ExtResource("6_frost"), ExtResource("7_sniper")])
+troops = Array[PackedScene]([ExtResource("8_soldier"), ExtResource("9_runner"), ExtResource("10_hulk"), ExtResource("11_sapper"), ExtResource("12_ranger")])
+research = Array[ExtResource("2_research")]([SubResource("Research_economy"), SubResource("Research_army"), SubResource("Research_fortify")])
+difficulties = Array[ExtResource("3_difficulty")]([SubResource("Difficulty_recruit"), SubResource("Difficulty_regular"), SubResource("Difficulty_veteran"), SubResource("Difficulty_elite"), SubResource("Difficulty_master")])

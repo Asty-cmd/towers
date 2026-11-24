@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://entities/base/base.gd" id="1_base"]
+[ext_resource type="Script" path="res://components/health_component.gd" id="2_health"]
+[ext_resource type="Script" path="res://components/targeting_component.gd" id="3_targeting"]
+[ext_resource type="Script" path="res://components/weapon_component.gd" id="4_weapon"]
+
+[sub_resource type="StandardMaterial3D" id="Material_blue"]
+albedo_color = Color(0.45490196, 0.5529412, 0.654902, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_red"]
+albedo_color = Color(0.654902, 0.46666667, 0.44705883, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_wall"]
+albedo_color = Color(0.188, 0.188, 0.188, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall"]
+size = Vector3(5, 7, 16.25)
+
+[sub_resource type="BoxMesh" id="BoxMesh_stripe"]
+size = Vector3(5.05, 0.3, 16.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_turret"]
+size = Vector3(0.9, 0.9, 0.9)
+
+[node name="Base" type="Node3D" node_paths=PackedStringArray("health", "targeting", "weapon") groups=["bases"]]
+script = ExtResource("1_base")
+display_name = "Base"
+max_health = 500.0
+damage = 8.0
+attack_range = 6.0
+hit_radius = 2.5
+team_materials = Array[Material]([SubResource("Material_blue"), SubResource("Material_red")])
+health = NodePath("HealthComponent")
+targeting = NodePath("TargetingComponent")
+weapon = NodePath("WeaponComponent")
+
+[node name="Model" type="Node3D" parent="."]
+
+[node name="Wall" type="MeshInstance3D" parent="Model"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 3.5, 0)
+mesh = SubResource("BoxMesh_wall")
+material_override = SubResource("Material_wall")
+
+[node name="TeamStripe" type="MeshInstance3D" parent="Model" groups=["team_tint"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 6.2, 0)
+mesh = SubResource("BoxMesh_stripe")
+
+[node name="Turret" type="MeshInstance3D" parent="Model"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 3.2, 0)
+mesh = SubResource("BoxMesh_turret")
+material_override = SubResource("Material_wall")
+
+[node name="Muzzle" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, 0)
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("2_health")
+
+[node name="TargetingComponent" type="Node" parent="."]
+script = ExtResource("3_targeting")
+priority = 2
+
+[node name="WeaponComponent" type="Node" parent="." node_paths=PackedStringArray("targeting", "muzzle")]
+script = ExtResource("4_weapon")
+targeting = NodePath("../TargetingComponent")
+muzzle = NodePath("../Muzzle")
+initial_delay = 0.0

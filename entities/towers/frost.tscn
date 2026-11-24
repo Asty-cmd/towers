@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://entities/towers/tower_base.tscn" id="1_base"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_body"]
+size = Vector3(0.82, 3.3, 0.82)
+
+[sub_resource type="BoxMesh" id="BoxMesh_stripe"]
+size = Vector3(0.845, 0.18, 0.845)
+
+[sub_resource type="BoxMesh" id="BoxMesh_collar"]
+size = Vector3(1.05, 0.14, 1.05)
+
+[sub_resource type="StandardMaterial3D" id="Material_collar"]
+albedo_color = Color(0.506, 0.553, 0.588, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_crystal"]
+size = Vector3(0.45, 0.24, 0.45)
+
+[sub_resource type="StandardMaterial3D" id="Material_crystal"]
+albedo_color = Color(0.365, 0.427, 0.463, 1)
+roughness = 1.0
+
+[node name="Frost" instance=ExtResource("1_base")]
+display_name = "Frost Tower"
+description = "Slows its target so your other towers have more time to fire."
+cost = 80
+max_health = 135.0
+damage = 6.0
+attack_interval = 0.95
+attack_range = 7.0
+
+[node name="Body" parent="Model" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+mesh = SubResource("BoxMesh_body")
+
+[node name="TeamStripe" parent="Model" index="1"]
+mesh = SubResource("BoxMesh_stripe")
+
+[node name="LevelPips" parent="Model" index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0.43)
+
+[node name="Collar" type="MeshInstance3D" parent="Model" index="3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
+mesh = SubResource("BoxMesh_collar")
+material_override = SubResource("Material_collar")
+
+[node name="Crystal" type="MeshInstance3D" parent="Model" index="4"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+mesh = SubResource("BoxMesh_crystal")
+material_override = SubResource("Material_crystal")
+
+[node name="WeaponComponent" parent="." index="6"]
+slow_strength = 0.45
+
+[node name="HealthBar3D" parent="." index="7"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.8, 0)

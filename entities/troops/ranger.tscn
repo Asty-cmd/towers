@@ -1,0 +1,45 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://entities/troops/troop_base.tscn" id="1_base"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_body"]
+size = Vector3(0.8, 1.1, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_stripe"]
+size = Vector3(0.825, 0.15, 0.825)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bow"]
+size = Vector3(0.75, 0.12, 0.15)
+
+[sub_resource type="StandardMaterial3D" id="Material_bow"]
+albedo_color = Color(0.216, 0.216, 0.216, 1)
+roughness = 1.0
+
+[node name="Ranger" instance=ExtResource("1_base")]
+display_name = "Ranger"
+description = "Ranged support. Keep a Guardian ahead of it."
+cost = 30
+max_health = 48.0
+damage = 11.0
+attack_interval = 1.1
+attack_range = 5.5
+move_speed = 2.15
+structure_range = 6.4
+bounty = 7
+hit_radius = 0.4
+
+[node name="Body" parent="Model" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+mesh = SubResource("BoxMesh_body")
+
+[node name="TeamStripe" parent="Model" index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0)
+mesh = SubResource("BoxMesh_stripe")
+
+[node name="Bow" type="MeshInstance3D" parent="Model" index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0.65, 0)
+mesh = SubResource("BoxMesh_bow")
+material_override = SubResource("Material_bow")
+
+[node name="HealthBar3D" parent="." index="6"]
+transform = Transform3D(0.7, 0, 0, 0, 0.7, 0, 0, 0, 0.7, 0, 1.68, 0)

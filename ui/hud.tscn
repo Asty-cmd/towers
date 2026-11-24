@@ -1,0 +1,315 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/hud.gd" id="1_hud"]
+[ext_resource type="Theme" path="res://ui/theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://ui/catalog_button.tscn" id="3_button"]
+
+[node name="Hud" type="CanvasLayer"]
+script = ExtResource("1_hud")
+catalog_button_scene = ExtResource("3_button")
+
+[node name="Layout" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Rows" type="VBoxContainer" parent="Layout"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="TopBar" type="PanelContainer" parent="Layout/Rows"]
+layout_mode = 2
+
+[node name="Row" type="HBoxContainer" parent="Layout/Rows/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Economy" type="VBoxContainer" parent="Layout/Rows/TopBar/Row"]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+
+[node name="Money" type="Label" parent="Layout/Rows/TopBar/Row/Economy"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MoneyLabel"
+text = "$500"
+
+[node name="Income" type="Label" parent="Layout/Rows/TopBar/Row/Economy"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "+$8 / sec"
+
+[node name="Bases" type="VBoxContainer" parent="Layout/Rows/TopBar/Row"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+alignment = 1
+
+[node name="Blue" type="HBoxContainer" parent="Layout/Rows/TopBar/Row/Bases"]
+layout_mode = 2
+
+[node name="Name" type="Label" parent="Layout/Rows/TopBar/Row/Bases/Blue"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+theme_type_variation = &"BlueLabel"
+text = "You"
+
+[node name="BlueBar" type="ProgressBar" parent="Layout/Rows/TopBar/Row/Bases/Blue"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_type_variation = &"BlueBar"
+max_value = 500.0
+value = 500.0
+show_percentage = false
+
+[node name="Red" type="HBoxContainer" parent="Layout/Rows/TopBar/Row/Bases"]
+layout_mode = 2
+
+[node name="Name" type="Label" parent="Layout/Rows/TopBar/Row/Bases/Red"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+theme_type_variation = &"RedLabel"
+text = "AI"
+
+[node name="RedBar" type="ProgressBar" parent="Layout/Rows/TopBar/Row/Bases/Red"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_type_variation = &"RedBar"
+max_value = 500.0
+value = 500.0
+show_percentage = false
+
+[node name="Status" type="VBoxContainer" parent="Layout/Rows/TopBar/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Phase" type="Label" parent="Layout/Rows/TopBar/Row/Status"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "25 seconds to prepare"
+horizontal_alignment = 1
+
+[node name="Forces" type="Label" parent="Layout/Rows/TopBar/Row/Status"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "You: 0 troops / 0 towers   AI: 0 troops / 0 towers"
+horizontal_alignment = 1
+
+[node name="AiStatus" type="Label" parent="Layout/Rows/TopBar/Row/Status"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "AI: Waiting"
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="Layout/Rows/TopBar/Row"]
+layout_mode = 2
+alignment = 2
+
+[node name="Speed" type="Button" parent="Layout/Rows/TopBar/Row/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+text = "1x [F]"
+
+[node name="Pause" type="Button" parent="Layout/Rows/TopBar/Row/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+text = "Pause [P]"
+
+[node name="Menu" type="Button" parent="Layout/Rows/TopBar/Row/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+focus_mode = 0
+text = "Menu"
+
+[node name="Middle" type="HBoxContainer" parent="Layout/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Spacer" type="Control" parent="Layout/Rows/Middle"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Inspection" type="PanelContainer" parent="Layout/Rows/Middle"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+size_flags_vertical = 0
+theme_type_variation = &"OverlayPanel"
+
+[node name="Content" type="VBoxContainer" parent="Layout/Rows/Middle/Inspection"]
+layout_mode = 2
+
+[node name="InspectTitle" type="Label" parent="Layout/Rows/Middle/Inspection/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Sentry Lv 1"
+
+[node name="InspectStats" type="Label" parent="Layout/Rows/Middle/Inspection/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "HP 180 / 180
+Damage 14   Range 5.5
+Kills 0"
+
+[node name="InspectActions" type="VBoxContainer" parent="Layout/Rows/Middle/Inspection/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Upgrade" type="Button" parent="Layout/Rows/Middle/Inspection/Content/InspectActions"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Upgrade [U]"
+
+[node name="Sell" type="Button" parent="Layout/Rows/Middle/Inspection/Content/InspectActions"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Sell [Delete]"
+
+[node name="Target" type="Button" parent="Layout/Rows/Middle/Inspection/Content/InspectActions"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Target: First"
+
+[node name="ToastRow" type="CenterContainer" parent="Layout/Rows"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Toast" type="PanelContainer" parent="Layout/Rows/ToastRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"ToastPanel"
+
+[node name="ToastLabel" type="Label" parent="Layout/Rows/ToastRow/Toast"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Message"
+horizontal_alignment = 1
+
+[node name="BuildPanel" type="PanelContainer" parent="Layout/Rows"]
+layout_mode = 2
+
+[node name="Columns" type="HBoxContainer" parent="Layout/Rows/BuildPanel"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Towers" type="VBoxContainer" parent="Layout/Rows/BuildPanel/Columns"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Layout/Rows/BuildPanel/Columns/Towers"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "DEFEND  [1-4]"
+
+[node name="TowerButtons" type="HBoxContainer" parent="Layout/Rows/BuildPanel/Columns/Towers"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="Layout/Rows/BuildPanel/Columns/Towers"]
+layout_mode = 2
+
+[node name="Build" type="Button" parent="Layout/Rows/BuildPanel/Columns/Towers/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Buy Tower [B]"
+
+[node name="Cancel" type="Button" parent="Layout/Rows/BuildPanel/Columns/Towers/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Cancel [Esc]"
+
+[node name="Troops" type="VBoxContainer" parent="Layout/Rows/BuildPanel/Columns"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Layout/Rows/BuildPanel/Columns/Troops"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "ATTACK  [5-9]"
+
+[node name="TroopButtons" type="HBoxContainer" parent="Layout/Rows/BuildPanel/Columns/Troops"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="Layout/Rows/BuildPanel/Columns/Troops"]
+layout_mode = 2
+
+[node name="Send" type="Button" parent="Layout/Rows/BuildPanel/Columns/Troops/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+text = "Send [T]"
+
+[node name="Research" type="VBoxContainer" parent="Layout/Rows/BuildPanel/Columns"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Layout/Rows/BuildPanel/Columns/Research"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "RESEARCH"
+
+[node name="ResearchButtons" type="VBoxContainer" parent="Layout/Rows/BuildPanel/Columns/Research"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DetailsColumn" type="VBoxContainer" parent="Layout/Rows/BuildPanel/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Title" type="Label" parent="Layout/Rows/BuildPanel/Columns/DetailsColumn"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "DETAILS"
+
+[node name="Details" type="Label" parent="Layout/Rows/BuildPanel/Columns/DetailsColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+text = "Choose a tower or troop."
+autowrap_mode = 3
+
+[node name="ToastTimer" type="Timer" parent="."]
+unique_name_in_owner = true
+one_shot = true
+
+[node name="RefreshTimer" type="Timer" parent="."]
+unique_name_in_owner = true
+wait_time = 0.1
+autostart = true

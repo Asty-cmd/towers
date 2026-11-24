@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://entities/troops/troop_base.tscn" id="1_base"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_body"]
+size = Vector3(0.9, 1.1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_stripe"]
+size = Vector3(0.925, 0.15, 1.025)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pack"]
+size = Vector3(0.28, 0.55, 0.8)
+
+[sub_resource type="StandardMaterial3D" id="Material_pack"]
+albedo_color = Color(0.467, 0.451, 0.416, 1)
+roughness = 1.0
+
+[node name="Sapper" instance=ExtResource("1_base")]
+display_name = "Sapper"
+description = "Prioritizes enemy towers. Demolition shells deal triple structure damage."
+cost = 35
+max_health = 55.0
+damage = 14.0
+attack_interval = 1.5
+attack_range = 1.4
+move_speed = 2.1
+structure_range = 6.6
+bounty = 8
+
+[node name="Body" parent="Model" index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+mesh = SubResource("BoxMesh_body")
+
+[node name="TeamStripe" parent="Model" index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0)
+mesh = SubResource("BoxMesh_stripe")
+
+[node name="Pack" type="MeshInstance3D" parent="Model" index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.58, 0.62, 0)
+mesh = SubResource("BoxMesh_pack")
+material_override = SubResource("Material_pack")
+
+[node name="TargetingComponent" parent="." index="3"]
+target_groups = Array[StringName]([&"towers", &"troops", &"bases"])
+
+[node name="WeaponComponent" parent="." index="4"]
+structure_multiplier = 3.0
+
+[node name="HealthBar3D" parent="." index="6"]
+transform = Transform3D(0.7, 0, 0, 0, 0.7, 0, 0, 0, 0.7, 0, 1.68, 0)

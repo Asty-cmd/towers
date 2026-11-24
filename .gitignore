@@ -6,3 +6,5 @@
 duel-*.png
 tests/.validation_profile.json
 coverage/
+
+addons/*/bin/~*

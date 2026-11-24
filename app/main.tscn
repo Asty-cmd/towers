@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://app/app.gd" id="1_app"]
+[ext_resource type="PackedScene" path="res://match/match.tscn" id="2_match"]
+[ext_resource type="PackedScene" path="res://levels/duel_01.tscn" id="3_level"]
+[ext_resource type="Resource" path="res://data/rules.tres" id="4_rules"]
+[ext_resource type="PackedScene" path="res://ui/main_menu.tscn" id="5_menu"]
+
+[node name="Main" type="Node" node_paths=PackedStringArray("match_root", "menu")]
+script = ExtResource("1_app")
+match_scene = ExtResource("2_match")
+levels = Array[PackedScene]([ExtResource("3_level")])
+rules = ExtResource("4_rules")
+match_root = NodePath("MatchRoot")
+menu = NodePath("Overlays/MainMenu")
+
+[node name="MatchRoot" type="Node" parent="."]
+
+[node name="Overlays" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="MainMenu" parent="Overlays" instance=ExtResource("5_menu")]

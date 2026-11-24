@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bwhktmlm8q4x3"]
+
+[ext_resource type="MeshLibrary" uid="uid://7j8pmsn48yas" path="res://level/tiles.tres" id="1_sx1qd"]
+
+[node name="Node3D" type="GridMap" unique_id=90829194]
+mesh_library = ExtResource("1_sx1qd")

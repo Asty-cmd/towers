@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://entities/troops/troop_base.tscn" id="1_base"]
+
+[node name="Soldier" instance=ExtResource("1_base")]
+display_name = "Troop"
+description = "The original $10 troop. A dependable front-line fighter."
+cost = 10
+max_health = 35.0
+damage = 7.0
+attack_interval = 0.9
+attack_range = 1.25

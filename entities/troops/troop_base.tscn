@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://entities/troops/troop.gd" id="1_troop"]
+[ext_resource type="Script" path="res://components/health_component.gd" id="2_health"]
+[ext_resource type="Script" path="res://components/targeting_component.gd" id="3_targeting"]
+[ext_resource type="Script" path="res://components/weapon_component.gd" id="4_weapon"]
+[ext_resource type="Script" path="res://components/mover_component.gd" id="5_mover"]
+[ext_resource type="PackedScene" path="res://components/health_bar_3d.tscn" id="6_bar"]
+
+[sub_resource type="StandardMaterial3D" id="Material_blue"]
+albedo_color = Color(0.5019608, 0.6039216, 0.70980394, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_red"]
+albedo_color = Color(0.7019608, 0.50980395, 0.4862745, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_body"]
+albedo_color = Color(0.161, 0.161, 0.161, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_body"]
+size = Vector3(1, 1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_stripe"]
+size = Vector3(1.025, 0.15, 1.025)
+
+[node name="Troop" type="Node3D" node_paths=PackedStringArray("mover", "health", "targeting", "weapon") groups=["troops"]]
+script = ExtResource("1_troop")
+mover = NodePath("MoverComponent")
+team_materials = Array[Material]([SubResource("Material_blue"), SubResource("Material_red")])
+health = NodePath("HealthComponent")
+targeting = NodePath("TargetingComponent")
+weapon = NodePath("WeaponComponent")
+
+[node name="Model" type="Node3D" parent="."]
+
+[node name="Body" type="MeshInstance3D" parent="Model"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("BoxMesh_body")
+material_override = SubResource("Material_body")
+
+[node name="TeamStripe" type="MeshInstance3D" parent="Model" groups=["team_tint"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.82, 0)
+mesh = SubResource("BoxMesh_stripe")
+
+[node name="Muzzle" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("2_health")
+
+[node name="TargetingComponent" type="Node" parent="."]
+script = ExtResource("3_targeting")
+target_groups = Array[StringName]([&"troops", &"towers", &"bases"])
+priority = 2
+
+[node name="WeaponComponent" type="Node" parent="." node_paths=PackedStringArray("targeting", "muzzle")]
+script = ExtResource("4_weapon")
+targeting = NodePath("../TargetingComponent")
+muzzle = NodePath("../Muzzle")
+initial_delay = 0.1
+
+[node name="MoverComponent" type="Node" parent="." node_paths=PackedStringArray("targeting")]
+script = ExtResource("5_mover")
+targeting = NodePath("../TargetingComponent")
+
+[node name="HealthBar3D" parent="." node_paths=PackedStringArray("health") instance=ExtResource("6_bar")]
+transform = Transform3D(0.7, 0, 0, 0, 0.7, 0, 0, 0, 0.7, 0, 1.58, 0)
+health = NodePath("../HealthComponent")
