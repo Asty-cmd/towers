@@ -1,68 +1,73 @@
 extends RefCounted
-## One Veteran decision policy for every opponent. Purchases use the match API.
+## All difficulties share one decision per game second. The match handles payment.
+const Rules = preload("res://game/duel_rules.gd")
+
 var rng := RandomNumberGenerator.new()
 var timer := 0.0
 var difficulty := 0
-var status := "Preparing defenses"
-var placement_order: Array[Vector2i] = [Vector2i(4,1), Vector2i(2,-1), Vector2i(6,-1), Vector2i(3,2), Vector2i(5,-2), Vector2i(1,1), Vector2i(7,2), Vector2i(4,-3), Vector2i(6,3)]
+var status := "Waiting"
 
-func _init(mode: int = 0, seed_value: int = 42) -> void:
-	difficulty = clampi(mode, 0, 4)
+func _init(mode: int = 0, seed_value: int = randi()) -> void:
+	difficulty = clampi(mode, 0, Rules.DIFFICULTIES.size() - 1)
 	rng.seed = seed_value
 
 func step(match_state: RefCounted, dt: float) -> void:
-	timer -= dt
-	if timer > 0: return
-	timer = 0.65
-	var m = match_state
-	if m.phase == "ended": return
-	var own: Array = []
-	var incoming := 0
-	var enemy_towers := 0
-	var enemy_splash := 0
-	for tower in m.towers:
-		if tower.side == 1: own.append(tower)
-		else:
-			enemy_towers += 1
-			if tower.kind == "cannon": enemy_splash += 1
-	for troop in m.troops:
-		if troop.side == 0 and troop.position.x > 0: incoming += 1
-	if m.phase == "prep":
-		status = "Preparing defenses and an opening squad"
-		if own.size() < 5:
-			_build(m, own, ["sentry", "cannon", "frost", "sniper", "sentry"][own.size()])
-		elif m.research[1].economy == 0 and m.players[1].money >= 150:
-			m.buy_research(1, "economy")
-		elif m.troop_counts(1) < 9:
-			m.send_troop(1, "soldier")
+	if dt <= 0 or match_state.phase == "ended":
 		return
-	if incoming >= 3 or own.size() < 3:
-		status = "Reinforcing against your attack"
-		if own.size() < 7 and m.players[1].money >= 110:
-			_build(m, own, "cannon" if incoming > 4 else "sentry")
-	if m.players[1].money > 180:
-		var priorities := ["economy", "army", "fortify"] if m.elapsed < 100 else ["army", "fortify", "economy"]
-		for kind in priorities:
-			if m.research[1][kind] < 3 and m.buy_research(1, kind): return
-		for tower in own:
-			if tower.level < 3 and m.upgrade_tower(1, tower.id): return
-	if m.players[1].money < 25: return
-	status = "Sending a mixed attack"
-	var kind := "soldier"
-	var roll := rng.randf()
-	if enemy_towers >= 3 and roll < 0.35:
-		kind = "sapper"
-		status = "Sappers are targeting your towers"
-	elif roll < 0.28 + enemy_splash * 0.08:
-		kind = "hulk"
-	elif roll < 0.55: kind = "ranger"
-	elif roll < 0.72: kind = "runner"
-	if not m.send_troop(1, kind): m.send_troop(1, "soldier")
-	if m.players[1].money > 80:
-		m.send_troop(1, "soldier")
-		m.send_troop(1, "soldier")
+	timer += dt
+	# Keep the fractional second across frames and playback speeds.
+	while timer >= 1.0 - 1e-9:
+		timer -= 1.0
+		_decide(match_state)
 
-func _build(m: RefCounted, own: Array, kind: String) -> bool:
-	for cell in placement_order:
-		if m.can_build(1, cell) and m.buy_tower(1, kind, cell): return true
-	return false
+func _decide(m: RefCounted) -> void:
+	var own_towers: Array[Dictionary] = []
+	for tower in m.towers:
+		if tower.side == 1:
+			own_towers.append(tower)
+
+	status = "Waiting"
+	var roll := rng.randi_range(0, 99)
+	var build_cutoff := 30 if own_towers.size() >= 5 else 40
+	if roll < 20:
+		var kind: String = _pick(Rules.RESEARCH.keys())
+		if m.buy_research(1, kind):
+			status = "Researched %s" % Rules.RESEARCH[kind].name
+	elif roll < build_cutoff:
+		if m.is_sudden_death():
+			return
+		var kind: String = _pick(Rules.TOWERS.keys())
+		if _build(m, own_towers, kind):
+			status = "Built %s" % Rules.TOWERS[kind].name
+	elif roll < 50:
+		if not own_towers.is_empty():
+			var tower: Dictionary = _pick(own_towers)
+			if m.upgrade_tower(1, tower.id):
+				status = "Upgraded %s" % Rules.TOWERS[tower.kind].name
+	elif roll < 80:
+		var kind: String = _pick(Rules.TROOPS.keys())
+		if m.send_troop(1, kind):
+			status = "Sent %s" % Rules.TROOPS[kind].name
+
+func _pick(choices: Array) -> Variant:
+	return choices[rng.randi_range(0, choices.size() - 1)]
+
+func _build(m: RefCounted, own_towers: Array[Dictionary], kind: String) -> bool:
+	# The bot must afford its choice before it can sell a tower to make room.
+	if not m.can_afford(1, Rules.TOWERS[kind].cost):
+		return false
+	if own_towers.size() == Rules.TOWER_LIMIT:
+		var weakest := own_towers[0]
+		for tower in own_towers:
+			if tower.hp / tower.max_hp < weakest.hp / weakest.max_hp:
+				weakest = tower
+		if not m.sell_tower(1, weakest.id):
+			return false
+
+	var cells: Array[Vector2i] = []
+	for x in range(1, Rules.GRID_HALF_SIZE.x + 1):
+		for y in range(-Rules.GRID_HALF_SIZE.y, Rules.GRID_HALF_SIZE.y + 1):
+			var cell := Vector2i(x, y)
+			if m.can_build(1, cell):
+				cells.append(cell)
+	return not cells.is_empty() and m.buy_tower(1, kind, _pick(cells))

@@ -11,7 +11,7 @@ var phase := "prep"
 var winner := -1
 var prep_remaining := 25.0
 var elapsed := 0.0
-var ai_status := "Preparing defenses"
+var ai_status := "Waiting"
 var ai_enabled := true
 var last_error := ""
 var difficulty := 0
@@ -21,24 +21,28 @@ var _base_timers: Array[float] = [0.0, 0.0]
 var _spawn_columns: Array[int] = [0, 0]
 const FORMATION_OFFSETS: Array[float] = [0.0, -0.9, 0.9]
 
-func _init(mode: int = 0, seed_value: int = 42) -> void:
+func _init(mode: int = 0, seed_value: int = randi()) -> void:
 	difficulty = clampi(mode, 0, Rules.DIFFICULTIES.size() - 1)
 	for side in range(2):
 		players.append({"money": 500.0, "health": 500.0, "max_health": 500.0, "income": 8.0, "kills": 0, "sent": 0, "damage": 0.0, "spent": 0.0, "built": 0})
 	players[1].income *= Rules.AI_INCOME_MULTIPLIERS[difficulty]
 	ai = Brain.new(difficulty, seed_value)
 
+func is_sudden_death() -> bool:
+	return phase == "battle" and elapsed >= Rules.SUDDEN_DEATH_TIME
+
 func can_build(side: int, cell: Vector2i) -> bool:
-	if side not in [0, 1] or phase == "ended": return false
-	if cell.x < -7 or cell.x > 7 or cell.y < -3 or cell.y > 3 or cell.y == 0: return false
+	if side not in [0, 1] or phase == "ended" or is_sudden_death(): return false
+	if absi(cell.x) > Rules.GRID_HALF_SIZE.x or absi(cell.y) > Rules.GRID_HALF_SIZE.y or cell.y == 0: return false
 	if (side == 0 and cell.x >= 0) or (side == 1 and cell.x <= 0): return false
 	var total := 0
 	for tower in towers:
 		if tower.cell == cell: return false
 		if tower.side == side: total += 1
-	return total < 18
+	return total < Rules.TOWER_LIMIT
 
 func buy_tower(side: int, kind: String, cell: Vector2i) -> bool:
+	if is_sudden_death(): return _fail("Tower building is closed during sudden death.")
 	if not Rules.TOWERS.has(kind) or not can_build(side, cell): return _fail("Build on an empty tile in your own territory. Keep the route clear.")
 	var stats: Dictionary = Rules.tower_stats(kind)
 	if not _pay(side, stats.cost): return false
@@ -126,6 +130,13 @@ func step(dt: float) -> void:
 		remaining -= tick
 
 func _tick(dt: float) -> void:
+	if phase == "battle":
+		elapsed += dt
+		# Snap frame-time rounding at 10:00 before the AI takes its turn.
+		if absf(elapsed - Rules.SUDDEN_DEATH_TIME) < 1e-7:
+			elapsed = Rules.SUDDEN_DEATH_TIME
+		for side in range(2):
+			players[side].money = minf(9999.0, players[side].money + players[side].income * dt)
 	if ai_enabled:
 		ai.step(self, dt)
 		ai_status = ai.status
@@ -133,9 +144,6 @@ func _tick(dt: float) -> void:
 		prep_remaining -= dt
 		if prep_remaining <= 0: skip_prep()
 		return
-	elapsed += dt
-	for side in range(2):
-		players[side].money = minf(9999.0, players[side].money + players[side].income * dt)
 	_update_towers(dt)
 	_update_troops(dt)
 	_update_bases(dt)
@@ -298,9 +306,13 @@ func _damage_tower(tower: Dictionary, amount: float, attacker: int) -> void:
 	players[attacker].money += int(Rules.TOWERS[tower.kind].cost * 0.2)
 	_event({"type": "death", "to": tower.position, "side": tower.side})
 
+func can_afford(side: int, cost: float) -> bool:
+	# Frame-by-frame income can leave an exact purchase price a few bits short.
+	return players[side].money + 1e-9 >= cost
+
 func _pay(side: int, cost: float) -> bool:
-	if players[side].money < cost: return _fail("Not enough money.")
-	players[side].money -= cost
+	if not can_afford(side, cost): return _fail("Not enough money.")
+	players[side].money = maxf(0.0, players[side].money - cost)
 	players[side].spent += cost
 	last_error = ""
 	return true

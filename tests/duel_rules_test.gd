@@ -105,7 +105,7 @@ func _initialize() -> void:
 	# The AI buys both kinds of unit; it cannot obtain free initial defenses.
 	m = Match.new(0,42)
 	m.step(25.5)
-	check(m.players[1].built >= 3 and m.players[1].sent >= 3, "AI prepares both towers and troops")
+	check(m.players[1].built > 0 and m.players[1].sent > 0, "AI prepares both towers and troops")
 	check(m.players[1].spent > 0 and m.players[1].money < 500, "AI purchases consume real money")
 	for index in range(2400):
 		m.step(0.1)
@@ -117,7 +117,11 @@ func _initialize() -> void:
 	_formation_tests()
 	_strategy_test()
 	_difficulty_tests()
-	_policy_and_catalog_tests()
+	_weighted_decision_tests()
+	_decision_timing_test()
+	_failed_decision_tests()
+	_replacement_test()
+	_sudden_death_test()
 	print("DUEL RULES: ", "PASS" if failures == 0 else "FAIL", " (", checks, " checks, ", failures, " failures)")
 	quit(0 if failures == 0 else 1)
 
@@ -219,52 +223,172 @@ func _difficulty_tests() -> void:
 			before = m.players[side].money
 			check(m.send_troop(side,"soldier") and m.players[side].money == before-10, "troop prices remain identical across all ranks")
 
-func _policy_snapshot(m: RefCounted) -> String:
-	var buildings: Array = []
-	for tower in m.towers:
-		buildings.append([tower.kind,tower.cell.x,tower.cell.y,tower.level])
-	var army: Array = []
-	for troop in m.troops: army.append([troop.kind,troop.side])
-	return JSON.stringify([buildings,army,m.research,m.players[1].spent,m.ai.status])
+# Find a repeatable first decision without hard-coding Godot's seed-to-roll mapping.
+func _decision_seed(roll: int, index: int = 0, choices: int = 1) -> int:
+	var random := RandomNumberGenerator.new()
+	for seed_value in range(100000):
+		random.seed = seed_value
+		if random.randi_range(0, 99) == roll and random.randi_range(0, choices - 1) == index:
+			return seed_value
+	assert(false, "Could not find a seed for the requested decision")
+	return -1
 
-func _policy_and_catalog_tests() -> void:
-	var models: Array = []
-	for mode in range(5): models.append(Match.new(mode,42))
-	var same_policy := true
-	for decision in range(20):
-		for m in models:
-			m.players[1].money = 9999
-			m.ai.step(m,0.65)
-			if not is_equal_approx(m.ai.timer,0.65): same_policy = false
-		var baseline := _policy_snapshot(models[0])
-		for m in models:
-			if _policy_snapshot(m) != baseline: same_policy = false
-	check(same_policy, "all ranks make identical preparation decisions and use Veteran cadence with equal resources")
-	check(models[0].players[1].built == 5 and models[0].troop_counts(1) == 9, "all ranks prepare five towers and nine troops")
-	var seen_towers: Dictionary = {}
-	for tower in models[0].towers: seen_towers[tower.kind] = true
-	check(seen_towers.size() == Rules.TOWERS.size(), "AI purchases every tower type")
-	for m in models:
-		m.skip_prep()
-		m.elapsed = 120
-		for x in [-1,-2,-3]: m.buy_tower(0,"cannon",Vector2i(x,1))
-	var seen_troops: Dictionary = {}
-	for decision in range(250):
-		for m in models:
-			m.players[1].money = 9999
-			m.ai.step(m,0.65)
-		var baseline := _policy_snapshot(models[0])
-		for m in models:
-			if _policy_snapshot(m) != baseline: same_policy = false
-		for troop in models[0].troops: seen_troops[troop.kind] = true
-		for m in models: m.troops.clear()
-	check(same_policy, "all ranks make identical battle decisions when resources are equal")
-	for kind: String in Rules.RESEARCH:
-		check(models[0].research[1][kind] == 3, "AI purchases all three levels of research:"+kind)
-	for tower in models[0].towers:
-		if tower.side == 1: check(tower.level == 3, "AI upgrades every tower type to levelthree")
-	for kind: String in Rules.TROOPS:
-		check(seen_troops.has(kind), "AI can purchase troop:"+kind)
+func _ai_match(seed_value: int, own_count: int, mode: int = 0) -> RefCounted:
+	var m = Match.new(mode, seed_value)
+	m.players[1].money = 9999
+	m.buy_tower(0, "sentry", Vector2i(-1, 1))
+	for index in range(own_count):
+		m.buy_tower(1, "sentry", Vector2i(1 + index % 7, 1 + floori(index / 7.0)))
+	m.events.clear()
+	return m
+
+func _weighted_decision_tests() -> void:
+	var expected := RandomNumberGenerator.new()
+	for roll in range(100):
+		var seed_value := _decision_seed(roll)
+		for count in [4, 5]:
+			for mode in range(Rules.DIFFICULTIES.size()):
+				var m = _ai_match(seed_value, count, mode)
+				var scenario: int = (roll + mode) % 3
+				if scenario > 0:
+					m.skip_prep()
+					m.events.clear()
+				if scenario == 2:
+					m.elapsed = Rules.SUDDEN_DEATH_TIME
+				expected.seed = seed_value
+				expected.randi_range(0, 99)
+				m.ai.step(m, 1.0)
+				var valid := false
+				var expected_events := 1
+				if roll < 20:
+					var kind: String = Rules.RESEARCH.keys()[expected.randi_range(0, Rules.RESEARCH.size() - 1)]
+					valid = m.research[1][kind] == 1
+				elif roll < (40 if count < 5 else 30):
+					if scenario == 2:
+						expected_events = 0
+						valid = m.players[1].built == count
+					else:
+						var kind: String = Rules.TOWERS.keys()[expected.randi_range(0, Rules.TOWERS.size() - 1)]
+						valid = m.players[1].built == count + 1 and m.towers.back().kind == kind
+				elif roll < 50:
+					var index := expected.randi_range(0, count - 1)
+					valid = m.towers[index + 1].level == 2
+				elif roll < 80:
+					var kind: String = Rules.TROOPS.keys()[expected.randi_range(0, Rules.TROOPS.size() - 1)]
+					valid = m.troops.size() == 1 and m.troops[0].kind == kind
+				else:
+					expected_events = 0
+					valid = m.events.is_empty()
+				check(valid and m.events.size() == expected_events,
+					"roll %d at rank %d with %d towers makes the expected single decision" % [roll, mode, count])
+
+func _decision_timing_test() -> void:
+	var m = _ai_match(_decision_seed(50), 0)
+	var initial: int = m.ai.rng.state
+	m.step(0.75)
+	check(m.ai.rng.state == initial, "AI waits a full game second before its first roll")
+	m.skip_prep()
+	m.step(0.25)
+	check(m.players[1].sent == 1, "the first decision carries fractional time across preparation and battle")
+	var first: int = m.ai.rng.state
+	m.step(0.99)
+	check(m.ai.rng.state == first, "the AI cannot roll early on its second decision")
+	m.step(0.01)
+	check(m.ai.rng.state != first, "the AI rolls again exactly one game second later")
+
+	# The decision can spend income earned during its first full second in battle.
+	var seed_value := _decision_seed(50, Rules.TROOPS.keys().find("hulk"), Rules.TROOPS.size())
+	m = _ai_match(seed_value, 0)
+	m.players[1].money = Rules.TROOPS.hulk.cost - m.players[1].income
+	m.skip_prep()
+	m.step(1.0)
+	check(m.players[1].sent == 1 and is_zero_approx(m.players[1].money),
+		"the first battle second can fund the exact price of the selected troop")
+
+func _check_ai_waits(m: RefCounted, description: String) -> void:
+	m.events.clear()
+	var cash: float = m.players[1].money
+	m.ai.step(m, 1.0)
+	check(m.events.is_empty() and m.players[1].money == cash, description)
+
+func _failed_decision_tests() -> void:
+	var seed_value := _decision_seed(50, Rules.TROOPS.keys().find("hulk"), Rules.TROOPS.size())
+	var m = _ai_match(seed_value, 2)
+	m.players[1].money = Rules.TROOPS.soldier.cost
+	_check_ai_waits(m, "an unaffordable Guardian consumes the roll even when a soldier is affordable")
+	seed_value = _decision_seed(0, Rules.RESEARCH.keys().find("economy"), Rules.RESEARCH.size())
+	m = _ai_match(seed_value, 1)
+	m.players[1].money = Rules.research_cost("army", 0)
+	_check_ai_waits(m, "an unaffordable research path cannot fall back to a cheaper one")
+	m = _ai_match(seed_value, 1)
+	m.research[1].economy = 3
+	_check_ai_waits(m, "a selected maximum-level research path consumes the roll")
+	m = _ai_match(_decision_seed(40), 0)
+	_check_ai_waits(m, "an upgrade roll without owned towers consumes the second")
+	seed_value = _decision_seed(40, 1, 2)
+	m = _ai_match(seed_value, 2)
+	m.upgrade_tower(1, m.towers[2].id)
+	m.players[1].money = Rules.upgrade_cost("sentry", 1)
+	_check_ai_waits(m, "an unaffordable upgrade cannot fall back to a cheaper tower")
+	m.players[1].money = 9999
+	m.upgrade_tower(1, m.towers[2].id)
+	m.ai.rng.seed = seed_value
+	_check_ai_waits(m, "a selected maximum-level tower consumes the roll")
+
+func _replacement_test() -> void:
+	var seed_value := _decision_seed(20, Rules.TOWERS.keys().find("sniper"), Rules.TOWERS.size())
+	var m = _ai_match(seed_value, Rules.TOWER_LIMIT)
+	var weakest: Dictionary = m.towers.back()
+	m.upgrade_tower(1, weakest.id)
+	m.upgrade_tower(1, weakest.id)
+	weakest.hp = 30.0
+	m.towers[1].hp = 20.0 # Fewer remaining hit points, but a higher fraction.
+	m.towers[0].hp = 1.0 # The player's tower is never a candidate.
+	var cost: int = Rules.TOWERS.sniper.cost
+	m.players[1].money = cost - 1
+	_check_ai_waits(m, "an unaffordable tower at capacity cannot trigger a sale")
+	m.players[1].money = cost
+	m.ai.rng.seed = seed_value
+	m.ai.step(m, 1.0)
+	check(m.events.size() == 2 and m.events[0].type == "sell" and m.events[1].type == "build",
+		"an affordable purchase at capacity sells first, then builds one tower")
+	check(m.get_tower(weakest.id).is_empty() and m.towers.size() == Rules.TOWER_LIMIT + 1 and m.towers.back().kind == "sniper",
+		"replacement removes the owned tower with the lowest remaining health fraction")
+	check(m.players[1].money == floor(weakest.invested * 0.7), "replacement credits the usual sale refund and pays the full purchase price")
+
+func _sudden_death_test() -> void:
+	var m = fresh()
+	m.step(24.0)
+	m.skip_prep()
+	m.step(599.95)
+	check(not m.is_sudden_death(), "preparation time does not count toward the ten-minute cutoff")
+	for side in range(2):
+		var x := -1 if side == 0 else 1
+		check(m.buy_tower(side, "sentry", Vector2i(x, 1)), "both sides can still build just before 10:00")
+	m.step(0.05)
+	check(m.is_sudden_death() and m.winner == -1, "sudden death begins at exactly ten battle minutes")
+	for side in range(2):
+		var x := -1 if side == 0 else 1
+		var cell := Vector2i(x, 2)
+		var cash: float = m.players[side].money
+		check(not m.can_build(side, cell) and not m.buy_tower(side, "sentry", cell), "sudden death blocks new towers for either side")
+		check(m.players[side].money == cash and m.players[side].built == 1, "rejected construction costs no cash and creates no tower")
+		check(m.upgrade_tower(side, m.towers[side].id) and m.towers[side].level == 2, "existing towers can still upgrade")
+		check(m.buy_research(side, "army") and m.send_troop(side, "soldier"), "research and troop purchases continue")
+
+	# Schedule a funded, at-capacity build on the very tick that starts sudden death.
+	m = _ai_match(_decision_seed(20), Rules.TOWER_LIMIT)
+	m.skip_prep()
+	m.elapsed = 599.0
+	m.events.clear()
+	var tower_id: int = m.towers[1].id
+	m.towers[1].hp = 1.0
+	var spent: float = m.players[1].spent
+	m.step(1.0)
+	check(m.is_sudden_death() and m.players[1].spent == spent and m.players[1].built == Rules.TOWER_LIMIT,
+		"the AI spends nothing on a build rolled at the ten-minute cutoff")
+	check(not m.get_tower(tower_id).is_empty() and m.towers.size() == Rules.TOWER_LIMIT + 1,
+		"the AI keeps its weakest tower when a replacement build becomes an idle turn")
 
 func check(value: bool, description: String) -> void:
 	checks += 1

@@ -317,7 +317,7 @@ func _build_help() -> void:
 	_paragraph(panel, "Your base is on the left. The AI's base is on the right. Spend the same currency on both offense and defense. The first base to reach zero health loses.", Vector2(36, 90), Vector2(928, 70), 20)
 	_paragraph(panel, "BUILD & DEFEND\n\nChoose a tower, then Buy Tower [B].\nClick an empty tile in your left half.\nThe preview turns green when placement is valid.\nThe middle route must stay clear.\nRight click / Esc cancels building.\n\nClick a tower to inspect it, upgrade [U],\nsell [Delete], or change target priority.", Vector2(36, 191), Vector2(446, 281), 17)
 	_paragraph(panel, "SEND & ATTACK\n\nChoose a troop [5-9], then Send [T].\nEach press sends one troop, with no cooldown.\nTroops appear immediately during preparation.\nAfter 25 seconds, both armies enter battle.\nTroops fight enemies, towers and the base.\n\nHover any troop or tower to see its stats.\nF  Speed     P / Esc  Pause\nSpace  Skip preparation / pause battle", Vector2(518, 191), Vector2(446, 281), 17)
-	_paragraph(panel, "Income arrives continuously during combat. Research improves your economy, army and fortifications. Pause freezes battle while you inspect units. Win by destroying the opposing base.", Vector2(36, 494), Vector2(928, 72), 17, MUTED)
+	_paragraph(panel, "Income arrives continuously during combat. Research improves your economy, army and fortifications. Pause freezes battle while you inspect units. At 10:00, sudden death closes tower building for both sides. Existing towers can still be upgraded.", Vector2(36, 494), Vector2(928, 84), 17, MUTED)
 	_button(panel, "Back to menu", Vector2(674, 586), Vector2(290, 40), _close_help, 18)
 
 func _open_help() -> void:
@@ -360,6 +360,7 @@ func update_state(s: Dictionary) -> void:
 	preview_elo = maxi(100, int(s.get("stats", {}).get("elo", s.get("stats", {}).get("rating", 200))))
 	_update_elo_preview()
 	var phase: String = s.get("phase", "prep")
+	var sudden_death: bool = s.get("sudden_death", false)
 	var active: bool = phase in ["prep", "battle"] and not s.get("paused", false)
 	var credits: float = s.get("money", 0)
 	var tower_kind: String = s.get("tower_kind", "sentry")
@@ -379,7 +380,8 @@ func update_state(s: Dictionary) -> void:
 	var seconds: int = int(s.get("elapsed", 0))
 	time_label.text = "%02d:%02d  /  %s" % [seconds / 60, seconds % 60, Rules.difficulty_label(int(s.get("difficulty", 0)))]
 	if phase == "prep": time_label.text = "%d seconds to prepare" % ceili(float(s.get("prep_remaining", 25)))
-	phase_label.modulate = Color.WHITE
+	if sudden_death: phase_label.text = "SUDDEN DEATH"
+	phase_label.modulate = RED if sudden_death else Color.WHITE
 	if s.get("paused", false): phase_label.text = "PAUSED"
 	set_paused(s.get("paused", false))
 	forces_label.text = "You: %d troops / %d towers     AI: %d troops / %d towers" % [s.get("units", 0), s.get("towers", 0), s.get("ai_units", 0), s.get("ai_towers", 0)]
@@ -388,8 +390,8 @@ func update_state(s: Dictionary) -> void:
 	skip_button.visible = phase == "prep" and active
 	buy_button.visible = building.is_empty()
 	cancel_button.visible = not building.is_empty()
-	buy_button.text = "Buy Tower - $%d" % Rules.TOWERS[tower_kind].cost
-	buy_button.disabled = credits < float(Rules.TOWERS[tower_kind].cost) or not active
+	buy_button.text = "Building closed" if sudden_death else "Buy Tower - $%d" % Rules.TOWERS[tower_kind].cost
+	buy_button.disabled = sudden_death or credits < float(Rules.TOWERS[tower_kind].cost) or not active
 	send_button.text = "Send Troop - $%d" % (int(Rules.TROOPS[troop_kind].cost))
 	send_button.disabled = credits < float(Rules.TROOPS[troop_kind].cost) or not active
 	for kind in tower_buttons:
