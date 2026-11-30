@@ -113,16 +113,31 @@ func _initialize() -> void:
 		if m.phase == "ended": break
 	check(m.phase == "ended" and m.winner == 1, "AI attacks and defeats an undefended base")
 	check(m.towers.size() <= 36 and m.troops.size() <= 120, "match entity counts remain bounded")
+	print("\n=== TROOP PURCHASING TESTS ===")
 	_sending_tests()
+	print("\n=== FORMATION TESTS ===")
 	_formation_tests()
+	print("\n=== STRATEGY TESTS ===")
 	_strategy_test()
+	print("\n=== DIFFICULTY TESTS ===")
 	_difficulty_tests()
+	print("\n=== WEIGHTED DECISION TESTS ===")
 	_weighted_decision_tests()
+	print("\n=== DECISION TIMING TESTS ===")
 	_decision_timing_test()
+	print("\n=== FAILED DECISION TESTS ===")
 	_failed_decision_tests()
+	print("\n=== REPLACEMENT TESTS ===")
 	_replacement_test()
+	print("\n=== SUDDEN DEATH TESTS ===")
 	_sudden_death_test()
-	print("DUEL RULES: ", "PASS" if failures == 0 else "FAIL", " (", checks, " checks, ", failures, " failures)")
+	
+	print("\n========== DUEL RULES TEST SUMMARY ==========")
+	print("Total checks: ", checks)
+	print("Passed: ", checks - failures)
+	print("Failed: ", failures)
+	print("Overall result: ", "PASS" if failures == 0 else "FAIL")
+	print("=============================================")
 	quit(0 if failures == 0 else 1)
 
 func fresh() -> RefCounted:
@@ -131,6 +146,9 @@ func fresh() -> RefCounted:
 	return m
 
 func _sending_tests() -> void:
+	var start_checks := checks
+	var start_failure := failures
+	
 	for side in range(2):
 		var m = fresh()
 		m.skip_prep()
@@ -144,8 +162,12 @@ func _sending_tests() -> void:
 		for index in range(56): m.send_troop(side,"soldier")
 		var paid: float = m.players[side].money
 		check(m.troop_counts(side) == 60 and not m.send_troop(side,"soldier") and m.players[side].money == paid, "both sides cap live troops without a paid queue")
+	print_test_summary("TROOP SENDING", start_checks, start_failure)
 
 func _formation_tests() -> void:
+	var start_checks := checks
+	var start_failure := failures
+	
 	var m = fresh()
 	for index in range(3): check(m._spawn(0,"soldier"), "formation entrance accepts three columns")
 	check(m.troops[0].position.z != m.troops[1].position.z and m.troops[1].position.z != m.troops[2].position.z, "troops occupy distinct formation columns")
@@ -173,8 +195,13 @@ func _formation_tests() -> void:
 	var hp: float = m.troops[2].hp
 	m.step(0.3)
 	check(m.troops[2].hp < hp, "ranged unit fires from behind a friendly front line")
+	print_test_summary("FORMATION", start_checks, start_failure)
+
 
 func _strategy_test() -> void:
+	var start_checks := checks
+	var start_failure := failures
+	
 	var m = Match.new(0,42)
 	m.buy_research(0,"army")
 	for index in range(3): m.send_troop(0,"hulk")
@@ -195,8 +222,13 @@ func _strategy_test() -> void:
 		if m.phase == "ended": break
 	print("STRATEGY SMOKE / winner=",m.winner," hp=",m.players[0].health,"/",m.players[1].health," time=",m.elapsed)
 	check(m.phase == "ended" and m.winner == 0, "normal-income combined-arms attack can defeat 200 ELO AI")
+	print_test_summary("STRATEGY", start_checks, start_failure)
+
 
 func _difficulty_tests() -> void:
+	var start_checks := checks
+	var start_failure := failures
+	
 	check(Rules.DIFFICULTIES.size() == 5, "five opponent difficulties")
 	for mode in range(5):
 		var m = Match.new(mode,42)
@@ -222,6 +254,8 @@ func _difficulty_tests() -> void:
 		for side in range(2):
 			before = m.players[side].money
 			check(m.send_troop(side,"soldier") and m.players[side].money == before-10, "troop prices remain identical across all ranks")
+	print_test_summary("DIFFICULTY", start_checks, start_failure)
+
 
 # Find a repeatable first decision without hard-coding Godot's seed-to-roll mapping.
 func _decision_seed(roll: int, index: int = 0, choices: int = 1) -> int:
@@ -243,6 +277,9 @@ func _ai_match(seed_value: int, own_count: int, mode: int = 0) -> RefCounted:
 	return m
 
 func _weighted_decision_tests() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	
 	var expected := RandomNumberGenerator.new()
 	for roll in range(100):
 		var seed_value := _decision_seed(roll)
@@ -281,8 +318,12 @@ func _weighted_decision_tests() -> void:
 					valid = m.events.is_empty()
 				check(valid and m.events.size() == expected_events,
 					"roll %d at rank %d with %d towers makes the expected single decision" % [roll, mode, count])
+	print_test_summary("WEIGHTED AI", start_checks, start_failures)
 
 func _decision_timing_test() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	
 	var m = _ai_match(_decision_seed(50), 0)
 	var initial: int = m.ai.rng.state
 	m.step(0.75)
@@ -304,6 +345,8 @@ func _decision_timing_test() -> void:
 	m.step(1.0)
 	check(m.players[1].sent == 1 and is_zero_approx(m.players[1].money),
 		"the first battle second can fund the exact price of the selected troop")
+	print_test_summary("DECISION TIMING", start_checks, start_failures)
+
 
 func _check_ai_waits(m: RefCounted, description: String) -> void:
 	m.events.clear()
@@ -312,6 +355,9 @@ func _check_ai_waits(m: RefCounted, description: String) -> void:
 	check(m.events.is_empty() and m.players[1].money == cash, description)
 
 func _failed_decision_tests() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	
 	var seed_value := _decision_seed(50, Rules.TROOPS.keys().find("hulk"), Rules.TROOPS.size())
 	var m = _ai_match(seed_value, 2)
 	m.players[1].money = Rules.TROOPS.soldier.cost
@@ -334,8 +380,12 @@ func _failed_decision_tests() -> void:
 	m.upgrade_tower(1, m.towers[2].id)
 	m.ai.rng.seed = seed_value
 	_check_ai_waits(m, "a selected maximum-level tower consumes the roll")
+	print_test_summary("FAILED DECISION", start_checks, start_failures)
 
 func _replacement_test() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	
 	var seed_value := _decision_seed(20, Rules.TOWERS.keys().find("sniper"), Rules.TOWERS.size())
 	var m = _ai_match(seed_value, Rules.TOWER_LIMIT)
 	var weakest: Dictionary = m.towers.back()
@@ -355,8 +405,12 @@ func _replacement_test() -> void:
 	check(m.get_tower(weakest.id).is_empty() and m.towers.size() == Rules.TOWER_LIMIT + 1 and m.towers.back().kind == "sniper",
 		"replacement removes the owned tower with the lowest remaining health fraction")
 	check(m.players[1].money == floor(weakest.invested * 0.7), "replacement credits the usual sale refund and pays the full purchase price")
+	print_test_summary("REPLACEMENT", start_checks, start_failures)
 
 func _sudden_death_test() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	
 	var m = fresh()
 	m.step(24.0)
 	m.skip_prep()
@@ -389,9 +443,15 @@ func _sudden_death_test() -> void:
 		"the AI spends nothing on a build rolled at the ten-minute cutoff")
 	check(not m.get_tower(tower_id).is_empty() and m.towers.size() == Rules.TOWER_LIMIT + 1,
 		"the AI keeps its weakest tower when a replacement build becomes an idle turn")
+	print_test_summary("SUDDEN DEATH", start_checks, start_failures)
 
 func check(value: bool, description: String) -> void:
 	checks += 1
 	if not value:
 		failures += 1
 		push_error(description)
+
+func print_test_summary(test_name: String, start_checks: int, start_failures: int) -> void:
+	var total := checks - start_checks
+	var failed := failures - start_failures
+	print("%s: %d/%d passed | %d failed" % [test_name, total - failed, total, failed])

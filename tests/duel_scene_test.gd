@@ -4,11 +4,19 @@ var checks := 0
 func _initialize() -> void:
 	call_deferred("run_checks")
 
-func check(condition: bool, message: String) -> void:
+func check(condition: bool, message: String, expected = null, actual = null) -> void:
 	checks += 1
-	if not condition:
+
+	if condition:
+		print("  PASS: %s" % message)
+	else:
 		failures += 1
-		push_error(message)
+		if expected != null or actual != null:
+			print("  FAIL: %s | expected: %s | actual: %s" % [
+				message, str(expected), str(actual)
+			])
+		else:
+			print("  FAIL: %s" % message)
 
 func tap(game: Node, key: Key) -> void:
 	var event := InputEventKey.new()
@@ -226,7 +234,7 @@ func run_checks() -> void:
 	DirAccess.remove_absolute(game.save_path)
 	game.queue_free()
 	await process_frame
-	print("Scene integration: ", checks, " checks / ", failures, " failures")
+	print("SCENE TEST TOTAL: %d/%d passed | %d failed" % [checks - failures, checks, failures])
 	quit(0 if failures == 0 else 1)
 
 func _check_sudden_death_controls(game: Node) -> void:
