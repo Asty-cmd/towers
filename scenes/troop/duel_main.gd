@@ -67,9 +67,6 @@ func _setup_arena() -> void:
 	camera.position = Vector3(0, 28, 16.2)
 	camera.look_at(Vector3.ZERO)
 	camera.v_offset = -1.5
-	# Same two tall base walls and simple gray arena as the midpoint prototype.
-	$MockBase.material_override = _material(Color("303030"))
-	$EnemyBase/MockBase2.material_override = _material(Color("303030"))
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(34, 16)
 	var floor_node := MeshInstance3D.new()
@@ -112,6 +109,7 @@ func _setup_arena() -> void:
 	tone_player = AudioStreamPlayer.new()
 	tone_player.volume_db = -20
 	add_child(tone_player)
+
 	if DisplayServer.get_name() != "headless":
 		for event in ["buy", "send", "end", "error"]:
 			tones[event] = _make_tone({"buy": 440.0, "send": 280.0, "end": 660.0, "error": 110.0}[event])
@@ -121,6 +119,12 @@ func _setup_arena() -> void:
 		voice.volume_db = -23.0
 		add_child(voice)
 		attack_voices.append(voice)
+
+func _apply_base_materials(parent: Node, color: Color) -> void:
+	for child in parent.get_children():
+		if child is MeshInstance3D:
+			child.material_override = _material(color)
+		_apply_base_materials(child, color)
 
 func start_match(options: Dictionary = {}) -> void:
 	if not playing or match_model == null or match_model.phase == "ended":
