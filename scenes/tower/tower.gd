@@ -10,6 +10,9 @@ var _details: Node3D
 var _selection: Node3D
 var _bar_back: MeshInstance3D
 var _bar_fill: MeshInstance3D
+var _bar_fill_mesh: QuadMesh
+const BAR_SIZE := Vector2(1.35, 0.12)
+
 @onready var body: MeshInstance3D = $MeshInstance3D
 
 func _ready() -> void:
@@ -24,8 +27,10 @@ func _ready() -> void:
 	for z in [-0.78, 0.78]:
 		_box(_selection, Vector3(1.6, 0.035, 0.075), Vector3(0, -1.45, z), accent, true)
 	_selection.hide()
-	_bar_back = _health_bar(Vector2(1.35, 0.12), Color("252525"))
-	_bar_fill = _health_bar(Vector2(1.27, 0.065), Color("a4b398"))
+	_bar_back = _health_bar(BAR_SIZE, Color("252525"))
+	_bar_fill_mesh = QuadMesh.new()
+	_bar_fill_mesh.size = BAR_SIZE
+	_bar_fill = _health_bar_mesh(_bar_fill_mesh, Color("a4b398"))
 	_bar_back.hide()
 	_bar_fill.hide()
 
@@ -42,8 +47,10 @@ func sync(data: Dictionary) -> void:
 		_rebuild_details()
 	var hp: float = data.get("hp", 1.0)
 	var maximum: float = maxf(1.0, data.get("max_hp", hp))
-	_bar_fill.scale.x = clampf(hp / maximum, 0.001, 1.0)
-	_bar_fill.material_override.albedo_color = Color("a9bba0") if hp / maximum > 0.35 else Color("b58278")
+	var ratio := clampf(hp / maximum, 0.0, 1.0)
+	_bar_fill_mesh.size.x = BAR_SIZE.x * ratio
+	_bar_fill.position.x = -((BAR_SIZE.x - _bar_fill_mesh.size.x) * 0.5)
+	_bar_fill.material_override.albedo_color = Color("a9bba0") if ratio > 0.35 else Color("b58278")
 	_bar_back.visible = hp < maximum or _selected
 	_bar_fill.visible = _bar_back.visible
 
@@ -105,6 +112,16 @@ func _health_bar(dimensions: Vector2, color: Color) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	var mesh := QuadMesh.new()
 	mesh.size = dimensions
+	instance.mesh = mesh
+	var material := _material(color, true)
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.no_depth_test = true
+	instance.material_override = material
+	add_child(instance)
+	return instance
+
+func _health_bar_mesh(mesh: QuadMesh, color: Color) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	var material := _material(color, true)
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED

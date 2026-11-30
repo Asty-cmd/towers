@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://d1pg77lgexnsr"]
 
-[ext_resource type="Script" path="res://scenes/troop/troop.gd" id="1_44abo"]
+[ext_resource type="Script" uid="uid://bbwcbp5nkamwc" path="res://scenes/troop/troop.gd" id="1_44abo"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_5s7t1"]
 

@@ -5,6 +5,9 @@ var _side := -1
 var _details: Node3D
 var _bar_back: MeshInstance3D
 var _bar_fill: MeshInstance3D
+var _bar_fill_mesh: QuadMesh
+const BAR_SIZE := Vector2(0.95, 0.10)
+
 @onready var body: MeshInstance3D = $MeshInstance3D
 
 func _ready() -> void:
@@ -13,8 +16,10 @@ func _ready() -> void:
 	body.material_override = _material(Color("292929"))
 	_details = Node3D.new()
 	add_child(_details)
-	_bar_back = _health_bar(Vector2(0.95, 0.10), Color("252525"))
-	_bar_fill = _health_bar(Vector2(0.88, 0.055), Color("9eb093"))
+	_bar_back = _health_bar(BAR_SIZE, Color("252525"))
+	_bar_fill_mesh = QuadMesh.new()
+	_bar_fill_mesh.size = BAR_SIZE
+	_bar_fill = _health_bar_mesh(_bar_fill_mesh, Color("9eb093"))
 	_bar_back.hide()
 	_bar_fill.hide()
 
@@ -28,7 +33,9 @@ func sync(data: Dictionary) -> void:
 		_rebuild_details()
 	var hp: float = data.get("hp", 1.0)
 	var maximum: float = maxf(1.0, data.get("max_hp", hp))
-	_bar_fill.scale.x = clampf(hp / maximum, 0.001, 1.0)
+	var ratio := clampf(hp / maximum, 0.0, 1.0)
+	_bar_fill_mesh.size.x = BAR_SIZE.x * ratio
+	_bar_fill.position.x = -((BAR_SIZE.x - _bar_fill_mesh.size.x) * 0.5)
 	_bar_back.visible = hp < maximum
 	_bar_fill.visible = _bar_back.visible
 
@@ -57,7 +64,7 @@ func _rebuild_details() -> void:
 		"ranger":
 			_box(_details, Vector3(0.75, 0.12, 0.15), Vector3(direction * 0.55, 0.15, 0), Color("373737"))
 	_bar_back.position = Vector3(0, dimensions.y + 0.08, 0)
-	_bar_fill.position = _bar_back.position + Vector3(0, 0.005, 0.025)
+	_bar_fill.position = _bar_back.position + Vector3(0, 0, 0.025)
 
 func _material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -78,6 +85,17 @@ func _health_bar(dimensions: Vector2, color: Color) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	var mesh := QuadMesh.new()
 	mesh.size = dimensions
+	instance.mesh = mesh
+	var material := _material(color)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.no_depth_test = true
+	instance.material_override = material
+	add_child(instance)
+	return instance
+
+func _health_bar_mesh(mesh: QuadMesh, color: Color) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	var material := _material(color)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
