@@ -1,6 +1,7 @@
 extends Node3D
 const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
+const ProfileRepository = preload("res://game/duel_sql.gd")
 const Effects = preload("res://game/battle_effects.gd")
 const Hud = preload("res://scenes/ui/hud/duel_hud.gd")
 const HudState = preload("res://scenes/ui/hud/hud_state.gd")
@@ -23,7 +24,7 @@ var inspected: Dictionary = {}
 var inspected_target := -1
 var inspected_type := ""
 var profile := {"wins": 0, "losses": 0, "draws": 0, "elo": Rules.STARTING_ELO, "matches": 0}
-var save_path := "user://frontline_duel_profile.json"
+var profile_repository = ProfileRepository.new() 
 var result_saved := false
 var ui_timer := 0.0
 var effects: Node3D
@@ -38,7 +39,16 @@ var hud_state := HudState.new()
 @onready var range_ring: MeshInstance3D = $RangeRing
 
 func _ready() -> void:
-	_load_profile()
+	if not profile_repository.open():
+		hud.notify_message("Could not open player database. Check the error log.", Color("efb3a9"))
+		return
+	var loaded_profile: Dictionary = profile_repository.load_profile()
+	if loaded_profile.is_empty():
+		profile_repository.close()
+		profile_repository = null
+		hud.notify_message("Could not load player profile. Check the error log.", Color("efb3a9"))
+		return
+	profile = loaded_profile
 	_setup_arena()
 	hud.action.connect(_action)
 	hud.bind(hud_state)
@@ -391,28 +401,24 @@ func _finish_match() -> void:
 	result_saved = true
 	placing_tower = false
 	var result: int = match_model.winner
-	profile.matches += 1
-	if result == 0:
-		profile.wins += 1
-	elif result == 1:
-		profile.losses += 1
-	else:
-		profile.draws += 1
 	var actual := 1.0 if result == 0 else (0.0 if result == 1 else 0.5)
-	profile.elo = Rules.elo_after_result(profile.elo, difficulty, actual)
-	var file := FileAccess.open(save_path, FileAccess.WRITE)
-	if file: file.store_string(JSON.stringify(profile))
+	var result_name := "win" if result == 0 else ("loss" if result == 1 else "draw")
+	var saved: bool = profile_repository.record_match(
+		result_name,
+		difficulty,
+		match_model.elapsed,
+		profile.elo,
+		Rules.elo_after_result(profile.elo, difficulty, actual)
+	)
+	# The database is the one copy of the profile; reload it after saving.
+	if saved:
+		profile = profile_repository.load_profile()
 	sounds.play(^"MatchEnd")
 	hud.show_result(result, match_model.elapsed, match_model.players[0].kills, match_model.players[0].sent, profile.elo)
+	if not saved:
+		hud.notify_message("Match result could not be saved. Check the error log.", Color("efb3a9"))
 	_update_hud()
 
-func _load_profile() -> void:
-	if not FileAccess.file_exists(save_path): return
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-	if data is Dictionary:
-		# Preserve existing progress when upgrading from the old rating label.
-		if not data.has("elo") and (data.get("rating") is float or data.get("rating") is int):
-			data["elo"] = data.rating
-		for key in profile:
-			if data.get(key) is float or data.get(key) is int:
-				profile[key] = maxi(Rules.MIN_ELO if key == "elo" else 0, int(data[key]))
+func _exit_tree() -> void:
+	if profile_repository != null:
+		profile_repository.close()
