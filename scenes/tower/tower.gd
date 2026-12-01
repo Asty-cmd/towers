@@ -4,7 +4,9 @@ extends Node3D
 ## this node runs the tower itself: its Range sphere (Area3D) notices enemy
 ## troops entering and leaving, it picks a target with the match's targeting
 ## rule, and on its own clock it fires homing projectiles carrying its
-## projectile modifiers. Main only creates and removes tower nodes.
+## projectile modifiers. Main only creates and removes tower nodes. Its Health
+## (HealthComponent) mirrors the record's HP, and the HealthBar child listens
+## to it.
 
 ## Emitted for every shot (observer): main plays the attack sound.
 signal fired(tower: Dictionary)
@@ -36,14 +38,12 @@ var _selected := false
 var _last_data: Dictionary = {}
 var _details: Node3D
 var _selection: Node3D
-var _bar_back: MeshInstance3D
-var _bar_fill: MeshInstance3D
-var _bar_fill_mesh: QuadMesh
-const BAR_SIZE := Vector2(1.35, 0.12)
 
 @onready var body: MeshInstance3D = $MeshInstance3D
 @onready var range_area: Area3D = $Range
 @onready var range_shape: CollisionShape3D = $Range/CollisionShape3D
+@onready var health: Node = $Health
+@onready var health_bar: Node3D = $HealthBar
 
 ## Connects this node to its match record. Called by main after add_child.
 func setup(model: RefCounted, data: Dictionary, shots_parent: Node) -> void:
@@ -66,12 +66,6 @@ func _ready() -> void:
 	for z in [-0.78, 0.78]:
 		_box(_selection, Vector3(1.6, 0.035, 0.075), Vector3(0, -1.45, z), accent, true)
 	_selection.hide()
-	_bar_back = _health_bar(BAR_SIZE, Color("252525"))
-	_bar_fill_mesh = QuadMesh.new()
-	_bar_fill_mesh.size = BAR_SIZE
-	_bar_fill = _health_bar_mesh(_bar_fill_mesh, Color("a4b398"))
-	_bar_back.hide()
-	_bar_fill.hide()
 
 func _process(_delta: float) -> void:
 	if match_model == null: return
@@ -95,9 +89,8 @@ func pick_target() -> Node3D:
 	for troop in enemies_in_range:
 		if not Teams.is_enemy(troop, Teams.TROOPS, _side): continue
 		live.append(troop)
-		var record: Dictionary = match_model.get_troop(troop.troop_id)
-		if record.is_empty() or record.hp <= 0: continue
-		var score: float = match_model.target_score(_last_data, record)
+		if troop.health.is_dead() or not troop.is_on_lane(): continue
+		var score: float = match_model.target_score(_last_data, troop)
 		if score > best_score:
 			best_score = score
 			best = troop
@@ -133,14 +126,10 @@ func sync(data: Dictionary) -> void:
 		range_shape.shape.radius = stats.range
 		modifiers = ModifierFactory.for_tower(stats)
 		_rebuild_details()
+		health.reset(data.get("hp", 1.0), maxf(1.0, data.get("max_hp", 1.0)))
 	var hp: float = data.get("hp", 1.0)
-	var maximum: float = maxf(1.0, data.get("max_hp", hp))
-	var ratio := clampf(hp / maximum, 0.0, 1.0)
-	_bar_fill_mesh.size.x = BAR_SIZE.x * ratio
-	_bar_fill.position.x = -((BAR_SIZE.x - _bar_fill_mesh.size.x) * 0.5)
-	_bar_fill.material_override.albedo_color = Color("a9bba0") if ratio > 0.35 else Color("b58278")
-	_bar_back.visible = hp < maximum or _selected
-	_bar_fill.visible = _bar_back.visible
+	health.set_health(hp, maxf(1.0, data.get("max_hp", hp)))
+	health_bar.always_show = _selected
 
 func set_selected(value: bool) -> void:
 	_selected = value
@@ -175,8 +164,7 @@ func _rebuild_details() -> void:
 			_box(_details, Vector3(0.45, 0.24, 0.45), Vector3(0, 1.9, 0), Color("5d6d76"))
 		"sniper":
 			_box(_details, Vector3(1.3, 0.18, 0.2), Vector3(direction * 0.7, 1.65, 0), Color("303030"))
-	_bar_back.position = Vector3(0, dimensions.y - 1.0, 0)
-	_bar_fill.position = _bar_back.position + Vector3(0, 0.005, 0.025)
+	health_bar.position = Vector3(0, dimensions.y - 1.0, 0)
 
 func _material(color: Color, unshaded: bool = false) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -194,26 +182,4 @@ func _box(parent: Node3D, dimensions: Vector3, offset: Vector3, color: Color, un
 	instance.position = offset
 	instance.material_override = _material(color, unshaded)
 	parent.add_child(instance)
-	return instance
-
-func _health_bar(dimensions: Vector2, color: Color) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	var mesh := QuadMesh.new()
-	mesh.size = dimensions
-	instance.mesh = mesh
-	var material := _material(color, true)
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.no_depth_test = true
-	instance.material_override = material
-	add_child(instance)
-	return instance
-
-func _health_bar_mesh(mesh: QuadMesh, color: Color) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	var material := _material(color, true)
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.no_depth_test = true
-	instance.material_override = material
-	add_child(instance)
 	return instance

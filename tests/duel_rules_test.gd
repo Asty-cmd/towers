@@ -3,6 +3,8 @@ const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
 const ProjectileStats = preload("res://scenes/projectile/projectile_stats.gd")
 const BoardScene = preload("res://levels/duel_01.tscn")
+const HealthComponent = preload("res://scenes/components/health_component.gd")
+const HealthBar = preload("res://scenes/components/health_bar_3d.gd")
 ## The painted level every model test plays on (injected into each Match).
 var board: Node
 var checks := 0
@@ -47,13 +49,13 @@ func _initialize() -> void:
 	m.step(0.1)
 	check(m.phase == "battle" and not m.troops.is_empty(), "combat begins with existing preparation troops")
 	m.send_troop(0,"soldier")
-	check(m.troops[-1].max_hp > Rules.TROOPS.soldier.hp, "army research affects newly deployed units")
+	check(m.troops[-1].health.max_health > Rules.TROOPS.soldier.hp, "army research affects newly deployed units")
 	var x: float = m.troops[0].position.x
 	m.step(0.1)
 	check(m.troops[0].position.x > x, "player troops advance toward enemy base")
 	check(m.send_troop(1,"runner"), "AI sends purchased troops")
 	m.step(0.1)
-	var enemy: Dictionary = m.troops[-1]
+	var enemy: Node3D = m.troops[-1]
 	x = enemy.position.x
 	m.step(0.1)
 	check(enemy.position.x < x, "AI troops advance toward player base")
@@ -71,22 +73,23 @@ func _initialize() -> void:
 	m.skip_prep()
 	m._spawn(1,"hulk")
 	m.troops[0].position = Vector3(-2,0.5,0)
-	var hp: float = m.troops[0].hp
-	# Tower nodes fire projectiles; a projectile reaching a troop calls apply_hit.
-	# (tests/combat_scene_test.gd covers the physics side.)
-	check(m.apply_hit(m.troops[0].id, _hit(m, m.towers[0])) and m.troops[0].hp == hp - 12.0, "tower projectile hits damage incoming opposing troops")
+	var hp: float = m.troops[0].health.health
+	# Tower nodes fire projectiles; a projectile reaching a troop damages its
+	# HealthComponent. (tests/combat_scene_test.gd covers the physics side.)
+	m.troops[0].health.take_damage(m.tower_damage(m.towers[0]), _hit(m, m.towers[0]))
+	check(m.troops[0].health.health == hp - 12.0 and m.towers[0].damage_done == 12.0, "tower projectile hits damage incoming opposing troops")
 	m = fresh()
 	m.buy_tower(0,"sentry",Vector2i(-2,1))
 	m.skip_prep()
 	m._spawn(1,"sapper")
-	m.troops[0].position = Vector3(-2,0.5,0)
+	m.troops[0].put_on_lane(8) # beside the tower on (-2, 1)
 	hp = m.towers[0].hp
 	m.step(1.7)
-	check(m.towers.is_empty() or m.towers[0].hp < hp, "sappers damage towers")
+	check(m.towers[0].hp == hp and m.troops[0].cell_index < 8, "troops never attack towers; they walk past them")
 	m = fresh()
 	m.skip_prep()
 	m._spawn(0,"hulk")
-	m.troops[0].position = Vector3(17,0.5,0)
+	m.troops[0].put_on_lane(17) # next to the AI base
 	m.step(0.3)
 	check(m.players[1].health < 500, "troops damage opposing base")
 	m.players[1].health = 1
@@ -122,8 +125,8 @@ func _initialize() -> void:
 	check(m.towers.size() <= 36 and m.troops.size() <= 120, "match entity counts remain bounded")
 	print("\n=== TROOP PURCHASING TESTS ===")
 	_sending_tests()
-	print("\n=== FORMATION TESTS ===")
-	_formation_tests()
+	print("\n=== LANE TESTS ===")
+	_lane_tests()
 	print("\n=== STRATEGY TESTS ===")
 	_strategy_test()
 	print("\n=== DIFFICULTY TESTS ===")
@@ -146,6 +149,9 @@ func _initialize() -> void:
 	_targeting_tests()
 	print("\n=== PROJECTILE MODIFIER TESTS ===")
 	_modifier_tests()
+	print("
+=== HEALTH COMPONENT TESTS ===")
+	_health_component_tests()
 
 	print("\n========== DUEL RULES TEST SUMMARY ==========")
 	print("Total checks: ", checks)
@@ -171,7 +177,7 @@ func _sending_tests() -> void:
 			check(m.send_troop(side,"soldier"), "same-kind orders accepted immediately for side " + str(side))
 		check(m.troop_counts(side) == 3, "troops enter immediately without deployment cooldown")
 		check(m.players[side].money == 470, "each immediate order charges exactly one troop")
-		check(m.send_troop(side,"soldier") and m.troop_counts(side) == 4, "occupied entrance still spawns troop immediately")
+		check(m.send_troop(side,"soldier") and m.troop_counts(side) == 4, "an occupied entrance queues the troop at its base")
 		check(m.players[side].money == 460 and m.players[side].sent == 4, "immediate troop charges one price and one sent count")
 		m.players[side].money = 10000
 		for index in range(56): m.send_troop(side,"soldier")
@@ -179,38 +185,132 @@ func _sending_tests() -> void:
 		check(m.troop_counts(side) == 60 and not m.send_troop(side,"soldier") and m.players[side].money == paid, "both sides cap live troops without a paid queue")
 	print_test_summary("TROOP SENDING", start_checks, start_failure)
 
-func _formation_tests() -> void:
+## Lane cells are indexed from the player's base (0) to the AI's (18); a
+## troop of side 0 walks up the indices, side 1 down.
+func _lane_tests() -> void:
 	var start_checks := checks
 	var start_failure := failures
-	
 	var m = fresh()
-	for index in range(3): check(m._spawn(0,"soldier"), "formation entrance accepts three columns")
-	check(m.troops[0].position.z != m.troops[1].position.z and m.troops[1].position.z != m.troops[2].position.z, "troops occupy distinct formation columns")
-	check(m.send_troop(0,"soldier") and m.troop_counts(0) == 4, "fourth preparation troop immediately joins the arena")
-	var before: Vector3 = m.troops[3].position
+	var lane = m.lane
+	check(lane.size() == 19 and lane.spawn_index(0) == 1 and lane.spawn_index(1) == 17, "the lane runs base to base with spawn cells one out from each base")
+	check(lane.points[1] == Vector3(-16, 0.5, 0) and lane.direction(0) == 1 and lane.direction(1) == -1, "lane cells sit on the board and each side walks its own way")
+	check(not lane.is_free(0) and not lane.is_free(18) and not lane.is_free(-1) and lane.is_free(9), "base cells and cells off the lane are never free")
+
+	# Spawning: first come, first served at the base.
+	for index in range(3): check(m._spawn(0,"soldier"), "spawn accepted")
+	var first: Node3D = m.troops[0]
+	var second: Node3D = m.troops[1]
+	var third: Node3D = m.troops[2]
+	check(first.is_on_lane() and first.cell_index == 1 and first.visible, "the first troop takes the spawn cell")
+	check(not second.is_on_lane() and not third.is_on_lane() and not second.visible, "later troops wait hidden at the base while the spawn cell is taken")
 	m.step(1)
-	check(m.troops[3].position == before, "preparation holds movement of immediately spawned troops")
+	check(first.cell_index == 1 and first.position == lane.points[1], "preparation holds every troop still")
 	m.skip_prep()
-	m.step(0.05)
-	var front: Dictionary = m.troops[0]
-	var rear: Dictionary = m.troops[3]
-	front.kind = "hulk"
-	front.position = Vector3(-10,0.5,0)
-	rear.position = Vector3(-11.5,0.5,0)
-	m._advance_troop(rear,10)
-	check(rear.position.x == -11.5, "faster rear unit cannot overlap a Guardian ahead")
+	m.step(1.0)
+	check(first.cell_index > 1 and second.is_on_lane() and not third.is_on_lane(), "once the spawn cell frees, the next waiting troop enters first")
+	m.step(3.0)
+	var taken := {}
+	var unique := true
+	for troop in m.troops:
+		if not troop.is_on_lane(): continue
+		unique = unique and not taken.has(troop.cell_index)
+		taken[troop.cell_index] = true
+	check(unique and third.is_on_lane(), "one troop per lane cell, and the queue drains")
+
+	# Moving: one cell at a time, sliding between cell centres.
 	m = fresh()
 	m.skip_prep()
-	m._spawn(0,"hulk")
-	m._spawn(0,"ranger")
+	m._spawn(0,"soldier")
+	var walker: Node3D = m.troops[0]
+	walker.put_on_lane(5)
+	walker.tick(0.2)
+	check(walker.cell_index == 6 and m.lane.occupant(6) == walker and m.lane.occupant(5) == null, "a step claims the next cell at once and frees the last")
+	check(walker.position.x > m.lane.points[5].x and walker.position.x < m.lane.points[6].x, "between cells the troop is drawn part way along the step")
+	walker.tick(1.0)
+	check(walker.position == m.lane.points[6] and walker.cell_index == 6, "the step ends exactly on the next cell centre")
+	walker.apply_slow(0.5, 5.0)
+	walker.tick(0.2)
+	var slowed_x: float = walker.position.x - m.lane.points[6].x
+	check(is_equal_approx(slowed_x, 2.7 * 0.5 * 0.2), "a slowed troop moves at the slowed speed")
+
+	# Waiting behind an ally.
+	m = fresh()
+	m.skip_prep()
+	m._spawn(0,"soldier")
+	m._spawn(0,"soldier")
+	var rear: Node3D = m.troops[0]
+	var front: Node3D = m.troops[1]
+	rear.put_on_lane(5)
+	front.put_on_lane(6)
+	rear.tick(1.0)
+	check(rear.cell_index == 5 and rear.position == m.lane.points[5], "an ally in the next cell makes a troop wait")
+
+	# Attacking what is in front.
+	m = fresh()
+	m.skip_prep()
+	m._spawn(0,"soldier")
 	m._spawn(1,"hulk")
-	m.troops[0].position = Vector3(0,0.5,0)
-	m.troops[1].position = Vector3(-1.5,0.5,0)
-	m.troops[2].position = Vector3(2,0.5,0)
-	var hp: float = m.troops[2].hp
-	m.step(0.3)
-	check(m.troops[2].hp < hp, "ranged unit fires from behind a friendly front line")
-	print_test_summary("FORMATION", start_checks, start_failure)
+	var soldier: Node3D = m.troops[0]
+	var hulk: Node3D = m.troops[1]
+	soldier.put_on_lane(5)
+	hulk.put_on_lane(6)
+	soldier.tick(0.2)
+	check(hulk.health.health == hulk.health.max_health - soldier.damage and soldier.cell_index == 5, "a troop stops and hits the enemy in the next cell")
+	soldier.tick(0.2)
+	check(hulk.health.health == hulk.health.max_health - soldier.damage, "it waits out its attack interval between blows")
+	hulk.put_on_lane(7)
+	var hp: float = hulk.health.health
+	soldier.tick(1.0)
+	check(hulk.health.health == hp, "a melee troop cannot hit an enemy two cells away")
+
+	# Ranged troops fire past their own front line.
+	m = fresh()
+	m.skip_prep()
+	m._spawn(0,"ranger")
+	m._spawn(0,"hulk")
+	m._spawn(1,"hulk")
+	var ranger: Node3D = m.troops[0]
+	var guard: Node3D = m.troops[1]
+	var enemy: Node3D = m.troops[2]
+	check(ranger.reach == 2 and guard.reach == 1, "reach is the troop's range in whole cells, at least one")
+	ranger.put_on_lane(4)
+	guard.put_on_lane(5)
+	enemy.put_on_lane(6)
+	ranger.tick(0.2)
+	check(enemy.health.health < enemy.health.max_health and guard.health.ratio() == 1.0, "a ranged troop fires past its ally at the enemy behind")
+
+	# Deaths free the cell and pay the killer.
+	var money: float = m.players[0].money
+	enemy.health.take_damage(9999.0, {"side": 0})
+	check(m.lane.occupant(6) == null and not m.troops.has(enemy) and m.players[0].money == money + Rules.TROOPS.hulk.bounty, "a dead troop leaves its cell and pays its bounty")
+
+	# The enemy base.
+	m = fresh()
+	m.skip_prep()
+	m._spawn(0,"soldier")
+	var attacker: Node3D = m.troops[0]
+	attacker.put_on_lane(17)
+	attacker.tick(0.2)
+	check(m.players[1].health == 500 - Rules.TROOPS.soldier.damage and attacker.cell_index == 17, "next to the enemy base a troop stops and attacks it")
+	m = fresh()
+	m.skip_prep()
+	m._spawn(0,"ranger")
+	m.troops[0].put_on_lane(16)
+	m.troops[0].tick(0.2)
+	check(m.players[1].health < 500 and m.troops[0].cell_index == 16, "a ranged troop hits the base from two cells away")
+
+	# Bases shoot enemy troops that come within three cells.
+	m = fresh()
+	m.skip_prep()
+	m._spawn(1,"hulk")
+	m._spawn(1,"hulk")
+	var near: Node3D = m.troops[0]
+	var far: Node3D = m.troops[1]
+	near.put_on_lane(3)
+	far.put_on_lane(9)
+	m._update_bases(0.1)
+	check(near.health.ratio() < 1.0 and far.health.ratio() == 1.0, "a base shoots the enemy troop within its reach only")
+	print_test_summary("LANE", start_checks, start_failure)
 
 
 func _strategy_test() -> void:
@@ -523,23 +623,12 @@ func _board_tests() -> void:
 	reversed.reverse()
 	check(board.lane(1) == reversed, "the AI walks the same lane in reverse")
 	check(board.base_position(0) == Vector3(-18, 0, 0) and board.base_position(1) == Vector3(18, 0, 0), "bases stand where the scene's bases are")
-	check(board.spawn_location(0) == Vector3(-16, 0, 0) and board.spawn_location(1) == Vector3(16, 0, 0), "troops still appear one cell out from their base")
-	check(board.spawn_location(0, 0.9) == Vector3(-16, 0, 0.9) and board.spawn_location(1, 0.9) == Vector3(16, 0, -0.9), "formation offsets are sideways to the walking direction")
-	var forward := true
-	var previous := -INF
-	for x in range(-16, 17):
-		var here: Vector3 = Vector3(x, 0.5, 0.9)
-		var along: float = board.distance_along(0, here)
-		forward = forward and along > previous and board.distance_along(0, board.next_location(0, here, 0.9)) > along
-		previous = along
-	check(forward, "distance along the lane grows and next_location always leads forward")
-	check(is_equal_approx(board.distance_along(0, Vector3(-16, 0, 0)), 2.0) and is_equal_approx(board.distance_along(1, Vector3(-16, 0, 0)), 34.0), "distance along is measured from each side's own base")
-	check(board.next_location(0, board.base_position(1)) == board.base_position(1), "at the enemy base the next location is the base itself")
 	print_test_summary("BOARD", start_checks, start_failures)
 
-# --- DuelMatch.apply_hit (what a projectile does when it lands) ---------------
-# Decision table over the shot's stats: plain / splash / slow, plus the cases
-# where a hit must not count.
+# --- Troop health (the HealthComponent owns it; the match listens) ----------
+# Damage goes straight to a troop's HealthComponent; the match only reacts to
+# its signals: crediting the tower that fired, removing the dead troop and
+# paying the bounty to the killer's side.
 
 ## A ProjectileStats as `tower` would fire it; `extra` overrides fields by name.
 func _hit(m: RefCounted, tower: Dictionary, extra: Dictionary = {}) -> Resource:
@@ -556,50 +645,44 @@ func _projectile_hit_tests() -> void:
 	var m = fresh()
 	m.buy_tower(0, "sentry", Vector2i(-2, 1))
 	var tower: Dictionary = m.towers[0]
-	m._spawn(1, "hulk")
-	var target: Dictionary = m.troops[0]
-	check(not m.apply_hit(target.id, _hit(m, tower)), "hits do not count during preparation")
 	m.skip_prep()
-	check(not m.apply_hit(999, _hit(m, tower)), "a hit on a troop that is gone does not count")
-	var hp: float = target.hp
-	m._spawn(1, "soldier")
-	var bystander: Dictionary = m.troops[1]
-	bystander.position = target.position + Vector3(0, 0, 0.9)
-	var bystander_hp: float = bystander.hp
-	check(m.apply_hit(target.id, _hit(m, tower)), "a plain hit counts in battle")
-	check(target.hp == hp - 12.0 and bystander.hp == bystander_hp, "a plain hit damages only the troop it touched")
-	check(tower.damage_done == 12.0 and target.slow == 0.0, "the firing tower is credited and nothing is slowed")
-	m.buy_research(0, "fortify")
-	check(is_equal_approx(m.tower_damage(tower), 13.2), "tower damage includes Fortify research")
-	hp = target.hp
-	check(m.apply_hit(target.id, _hit(m, tower, {"slow": 0.45, "slow_time": 2.0})) and target.slow == 2.0 and is_equal_approx(target.slow_factor, 0.55), "a frost payload slows its target")
-	check(is_equal_approx(target.hp, hp - 13.2) and bystander.hp == bystander_hp, "a slowing hit is still single-target")
-	m._spawn(1, "soldier")
-	var far: Dictionary = m.troops[2]
-	far.position = target.position + Vector3(2.5, 0, 0)
-	m._spawn(0, "soldier")
-	var friend: Dictionary = m.troops[3]
-	friend.position = target.position + Vector3(0.5, 0, 0)
-	hp = target.hp
-	var far_hp: float = far.hp
-	var friend_hp: float = friend.hp
+	m._spawn(1, "hulk")
+	var target: Node3D = m.troops[0]
+	check(target.health.health == Rules.TROOPS.hulk.hp and target.health.max_health == Rules.TROOPS.hulk.hp, "a new troop's HP lives in its own HealthComponent")
+	var hp: float = target.health.health
+	target.health.take_damage(12.0, _hit(m, tower))
+	check(target.health.health == hp - 12.0 and tower.damage_done == 12.0, "a projectile's damage lowers the troop's health and credits its tower")
+	target.health.take_damage(5.0, {"side": 0})
+	check(tower.damage_done == 12.0, "damage from a source without a tower credits no tower")
+	target.apply_slow(0.45, 2.0)
+	check(target.slow_time == 2.0 and is_equal_approx(target.slow_factor, 0.55), "a frost hit slows the troop")
 	m.events.clear()
-	check(m.apply_hit(target.id, _hit(m, tower, {"splash_radius": 2.0})), "a splash payload counts")
-	check(target.hp < hp and bystander.hp < bystander_hp, "splash damages enemy troops within the radius")
-	check(far.hp == far_hp and friend.hp == friend_hp, "splash spares troops outside the radius and friendly troops")
-	var exploded := false
-	for event in m.events: exploded = exploded or event.type == "explosion"
-	check(exploded, "splash hits announce an explosion effect")
+	m.report_explosion(tower.position, target.position, 0)
+	check(m.events.size() == 1 and m.events[0].type == "explosion", "splash hits announce an explosion effect")
+	m._spawn(1, "soldier")
+	var victim: Node3D = m.troops[1]
 	var kills: int = m.players[0].kills
 	var money: float = m.players[0].money
-	check(m.apply_hit(bystander.id, _hit(m, tower, {"damage": 999.0})) and m.get_troop(bystander.id).is_empty(), "a lethal hit removes the troop")
+	victim.health.take_damage(999.0, _hit(m, tower))
+	check((m.get_troop(victim.id) == null) and victim.health.health == 0.0, "a lethal hit removes the troop")
 	check(tower.kills == 1 and m.players[0].kills == kills + 1 and m.players[0].money == money + Rules.TROOPS.soldier.bounty, "lethal hits credit the tower kill and the bounty")
-	hp = target.hp
+	check(is_equal_approx(tower.damage_done, 12.0 + Rules.TROOPS.soldier.hp), "a tower is credited only the health a troop actually had")
+	victim.health.take_damage(999.0, _hit(m, tower))
+	check(tower.kills == 1 and m.players[0].kills == kills + 1, "a dead troop cannot be killed twice")
+	hp = target.health.health
 	var shot := _hit(m, tower)
 	m.sell_tower(0, tower.id)
-	check(m.apply_hit(target.id, shot) and target.hp < hp, "a projectile still lands after its tower is sold")
-	m.phase = "ended"
-	check(not m.apply_hit(target.id, shot), "hits do not count after the match ends")
+	kills = m.players[0].kills
+	target.health.take_damage(hp, shot)
+	check((m.get_troop(target.id) == null) and m.players[0].kills == kills + 1, "a projectile still kills after its tower is sold, and the side gets the kill")
+	m = fresh()
+	m.skip_prep()
+	m._spawn(0, "soldier")
+	m._spawn(1, "soldier")
+	var ally: Node3D = m.troops[0]
+	money = m.players[1].money
+	ally.health.take_damage(999.0, {"side": 1})
+	check(m.players[1].money == money + Rules.TROOPS.soldier.bounty and m.players[1].kills == 1, "melee and base kills pay the attacking side")
 	print_test_summary("PROJECTILE HITS", start_checks, start_failures)
 
 # --- DuelMatch.target_score (which enemy a tower shoots) ----------------------
@@ -612,10 +695,10 @@ func _targeting_tests() -> void:
 	var tower: Dictionary = m.towers[0]
 	m._spawn(1, "hulk")
 	m._spawn(1, "runner")
-	var hulk: Dictionary = m.troops[0]
-	var runner: Dictionary = m.troops[1]
-	hulk.position = Vector3(-1, 0.5, 0)
-	runner.position = Vector3(-12, 0.5, 0)
+	var hulk: Node3D = m.troops[0]
+	var runner: Node3D = m.troops[1]
+	hulk.put_on_lane(9)   # x = 0, beside the tower
+	runner.put_on_lane(3) # x = -12, deep in the player's half
 	check(m.target_score(tower, runner) > m.target_score(tower, hulk), "First prefers the enemy furthest along its lane")
 	m.cycle_target(0, tower.id)
 	check(tower.target == "Strongest" and m.target_score(tower, hulk) > m.target_score(tower, runner), "Strongest prefers the enemy with most HP")
@@ -647,3 +730,61 @@ func _modifier_tests() -> void:
 	first.free()
 	second.free()
 	print_test_summary("PROJECTILE MODIFIERS", start_checks, start_failures)
+
+# --- HealthComponent and HealthBar3D (composition + observer) ----------------
+# Which signals each change emits, clamping, the one-time died signal, and
+# the bar following the component it listens to.
+
+func _health_component_tests() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	var health := HealthComponent.new()
+	var log := []
+	health.health_changed.connect(func(value: float, maximum: float) -> void: log.append(["changed", value, maximum]))
+	health.damaged.connect(func(amount: float, source: Variant) -> void: log.append(["damaged", amount, source]))
+	health.healed.connect(func(amount: float) -> void: log.append(["healed", amount]))
+	health.died.connect(func(source: Variant) -> void: log.append(["died", source]))
+
+	health.reset(150.0, 150.0)
+	check(log == [["changed", 150.0, 150.0]] and health.ratio() == 1.0, "reset announces the new health without damage or healing")
+	log.clear()
+	health.set_health(150.0, 150.0)
+	check(log.is_empty(), "setting the same values emits nothing")
+	health.take_damage(30.0, "arrow")
+	check(log == [["changed", 120.0, 150.0], ["damaged", 30.0, "arrow"]] and is_equal_approx(health.ratio(), 0.8), "damage lowers health and reports the amount and its source")
+	log.clear()
+	health.heal(500.0)
+	check(log == [["changed", 150.0, 150.0], ["healed", 30.0]], "healing is clamped to max health")
+	log.clear()
+	health.take_damage(0.0)
+	health.heal(-5.0)
+	check(log.is_empty(), "zero or negative amounts change nothing")
+	health.take_damage(500.0, "cannon")
+	check(health.health == 0.0 and health.is_dead() and log.back() == ["died", "cannon"] and log[-2] == ["damaged", 150.0, "cannon"], "health stops at zero and the component dies, naming the killer")
+	log.clear()
+	health.take_damage(10.0)
+	check(log.is_empty(), "a dead component takes no more damage")
+	health.heal(20.0)
+	check(not health.is_dead() and log.back() == ["healed", 20.0], "healing above zero revives the component")
+	log.clear()
+	health.set_health(20.0, 40.0)
+	check(log == [["changed", 20.0, 40.0]] and health.ratio() == 0.5, "a new maximum alone is neither damage nor healing")
+
+	var bar := HealthBar.new()
+	bar.health = health
+	bar.low_threshold = 0.35
+	root.add_child(health)
+	root.add_child(bar)
+	health.set_health(40.0, 40.0)
+	check(not bar.visible, "the bar hides at full health")
+	health.take_damage(10.0)
+	check(bar.visible and is_equal_approx(bar.shown_ratio(), 0.75) and is_equal_approx(bar._fill_mesh.size.x, bar.size.x * 0.75), "the bar follows the component it listens to")
+	check(bar._fill.material_override.albedo_color == bar.fill_color, "the fill keeps its colour above the low threshold")
+	health.take_damage(20.0)
+	check(bar._fill.material_override.albedo_color == bar.low_color, "the fill turns to the low colour at the threshold")
+	health.heal(100.0)
+	bar.always_show = true
+	check(bar.visible, "always_show keeps the bar visible at full health")
+	bar.free()
+	health.free()
+	print_test_summary("HEALTH COMPONENT", start_checks, start_failures)

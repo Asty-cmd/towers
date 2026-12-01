@@ -7,7 +7,7 @@ extends Resource
 ## tower never needs to know what a modifier does, so a new shot effect is a
 ## new subclass here, not a new branch in tower or projectile code.
 ## Modifiers only change the shot's stats (payload and look); the match still
-## decides what those do to a troop (see DuelMatch.apply_hit).
+## applies them to the troops it hits (see Projectile._on_area_entered).
 ##
 ## Subclasses extend this script by path so headless test runs, which have no
 ## editor class cache, can load them.

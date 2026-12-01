@@ -41,13 +41,21 @@ func run_checks() -> void:
 	_fresh_world()
 	var sentry := _place(0, "sentry", Vector2i(-2, 1))
 	var hulk := _spawn(1, "hulk", Vector3(-2, 0.5, 0))
-	var hp: float = hulk.hp
+	var hp: float = hulk.health.health
 	var saw_projectile := await _run_until(func() -> bool: return shots.get_child_count() > 0, 60)
 	check(saw_projectile, "a tower fires a projectile at an enemy inside its Range sphere")
-	check(hulk.hp == hp, "damage waits for the projectile to arrive")
-	var landed := await _run_until(func() -> bool: return hulk.hp < hp, 60)
-	check(landed and is_equal_approx(hulk.hp, hp - 12.0), "the projectile collides with the troop and deals the tower's damage")
+	check(hulk.health.health == hp, "damage waits for the projectile to arrive")
+	var landed := await _run_until(func() -> bool: return hulk.health.health < hp, 60)
+	check(landed and is_equal_approx(hulk.health.health, hp - 12.0), "the projectile collides with the troop and damages its HealthComponent")
 	check(is_equal_approx(m.get_tower(sentry.tower_id).damage_done, 12.0), "the match credits the tower that fired")
+	await _frames(1)
+	var hulk_node: Node3D = troop_nodes[hulk.id]
+	check(hulk_node.health == hulk.health and hulk_node.health.get_parent() == hulk_node, "the troop node carries its HealthComponent as a child")
+	check(hulk_node.health_bar.visible, "the troop's health bar shows once it is hurt")
+	check(hulk_node.health_bar._back.mesh.size == Vector2(0.95, 0.1) and sentry.health_bar._back.mesh.size == Vector2(1.35, 0.12), "each scene's health bar uses the size set in the scene")
+	check(not sentry.health_bar.visible, "an unhurt tower hides its health bar")
+	sentry.set_selected(true)
+	check(sentry.health_bar.visible, "a selected tower shows its health bar")
 	await _frames(2)
 	check(shots.get_child_count() <= 1, "a projectile is used up by its hit")
 
@@ -57,7 +65,7 @@ func run_checks() -> void:
 	var friend := _spawn(0, "soldier", Vector3(-2, 0.5, 0))
 	var distant := _spawn(1, "soldier", Vector3(12, 0.5, 0))
 	var fired := await _run_until(func() -> bool: return shots.get_child_count() > 0, 45)
-	check(not fired and friend.hp == friend.max_hp and distant.hp == distant.max_hp, "towers ignore friendly troops and enemies outside their range")
+	check(not fired and friend.health.ratio() == 1.0 and distant.health.ratio() == 1.0, "towers ignore friendly troops and enemies outside their range")
 
 	# 3. Pausing (time scale 0) freezes towers and projectiles.
 	_fresh_world()
@@ -65,7 +73,7 @@ func run_checks() -> void:
 	var target := _spawn(1, "hulk", Vector3(-2, 0.5, 0))
 	m.time_scale = 0.0
 	fired = await _run_until(func() -> bool: return shots.get_child_count() > 0, 30)
-	check(not fired and target.hp == target.max_hp, "a paused match fires nothing")
+	check(not fired and target.health.ratio() == 1.0, "a paused match fires nothing")
 	m.time_scale = 1.0
 	fired = await _run_until(func() -> bool: return shots.get_child_count() > 0, 60)
 	check(fired, "towers resume firing when the match resumes")
@@ -80,8 +88,10 @@ func run_checks() -> void:
 	_place(0, "cannon", Vector2i(-2, 1))
 	var front := _spawn(1, "hulk", Vector3(-2, 0.5, 0))
 	var beside := _spawn(1, "hulk", Vector3(-2, 0.5, 0.9))
-	var splashed := await _run_until(func() -> bool: return front.hp < front.max_hp and beside.hp < beside.max_hp, 150)
+	var ally := _spawn(0, "hulk", Vector3(-2, 0.5, -0.9))
+	var splashed := await _run_until(func() -> bool: return front.health.ratio() < 1.0 and beside.health.ratio() < 1.0, 150)
 	check(splashed, "cannon projectiles splash onto nearby enemies")
+	check(ally.health.ratio() == 1.0, "splash spares friendly troops")
 
 	# 5. A troop that walks into range is picked up by the Range sphere.
 	_fresh_world()
