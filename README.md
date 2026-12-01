@@ -37,7 +37,7 @@ Each purchased troop appears immediately, including during preparation. Preparat
 | 8 | Sapper | $35 | Prioritizes towers and deals triple structure damage |
 | 9 | Ranger | $30 | Ranged support behind the front line |
 
-Troops use the same straight route in small formations, fighting opposing troops and nearby structures on the way to the base. Bases have a modest defensive attack. The troop selection area displays health and damage information alongside its purchase controls.
+Troops follow the lane painted on the level in small formations, fighting opposing troops and nearby structures on the way to the base. Bases have a modest defensive attack. The troop selection area displays health and damage information alongside its purchase controls.
 
 ## Inspection and pause
 

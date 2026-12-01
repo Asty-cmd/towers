@@ -39,7 +39,7 @@ var tones: Dictionary = {}
 @onready var hud: Control = $CanvasLayer/HUD
 @onready var camera: Camera3D = $Camera3D
 ## The level (level/board.gd on a GridMap). Swap the Board node in main.tscn
-## for another painted level and the rules and AI follow it.
+## for another painted level and the rules, AI and troop paths follow it.
 @onready var board: GridMap = $Board
 
 func _ready() -> void:

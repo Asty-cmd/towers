@@ -2,11 +2,12 @@ extends RefCounted
 ## Match authority (the Model in MVC). The scene presents this state; all
 ## purchases use this one API. Where things are on the battlefield is the
 ## injected board's job (level/board.gd): the match asks it which cells each
-## side may build on and where they sit in the world, so a repainted or
-## swapped level needs no change here.
+## side may build on, where troops spawn, where they walk next and where the
+## bases stand, so a repainted or swapped level needs no change here.
 const Rules = preload("res://game/duel_rules.gd")
 const Brain = preload("res://game/duel_ai.gd")
-## Height above the board surface for tower positions.
+## Heights above the board surface for model positions.
+const TROOP_HEIGHT := 0.5
 const TOWER_HEIGHT := 1.5
 ## The Board (a GridMap) this match is played on. Passed in, never looked up,
 ## so tests choose the level (dependency injection).
@@ -167,13 +168,12 @@ func _spawn(side: int, kind: String) -> bool:
 	# Every purchase enters immediately; preparation still holds movement.
 	if side not in [0, 1] or not Rules.TROOPS.has(kind) or troop_counts(side) >= 60: return false
 	var column: int = _spawn_columns[side]
-	var start_x := -16.0 if side == 0 else 16.0
 	_spawn_columns[side] = (column + 1) % FORMATION_OFFSETS.size()
 	var stats: Dictionary = Rules.troop_stats(kind)
 	var multiplier: float = 1.0 + research[side].army * 0.15
 	_id += 1
 	var hp: float = stats.hp * multiplier
-	var position := Vector3(start_x, 0.5, FORMATION_OFFSETS[column])
+	var position: Vector3 = board.spawn_location(side, FORMATION_OFFSETS[column]) + Vector3.UP * TROOP_HEIGHT
 	troops.append({"id": _id, "side": side, "kind": kind, "column": column, "position": position, "hp": hp, "max_hp": hp, "damage": stats.damage * multiplier, "speed": stats.speed, "cooldown": 0.1, "slow": 0.0, "slow_factor": 1.0})
 	_event({"type": "spawn", "to": position, "side": side})
 	return true
@@ -246,8 +246,7 @@ func _update_troops(dt: float) -> void:
 					target = tower
 					target_type = "tower"
 					nearest = dist
-		var enemy_base_x := 18.0 if side == 0 else -18.0
-		if target.is_empty() and absf(troop.position.x - enemy_base_x) <= maxf(1.5, stats.range):
+		if target.is_empty() and _lane_remaining(troop) <= maxf(1.5, stats.range):
 			target_type = "base"
 		if target_type.is_empty():
 			var slow: float = troop.slow_factor if troop.slow > 0 else 1.0
@@ -259,7 +258,7 @@ func _update_troops(dt: float) -> void:
 		if target_type == "base":
 			players[1 - side].health = maxf(0.0, players[1 - side].health - damage)
 			players[side].damage += damage
-			_event({"type": "shot", "from": troop.position, "to": Vector3(enemy_base_x, 2, 0), "side": side, "kind": troop.kind, "source_type": "troop"})
+			_event({"type": "shot", "from": troop.position, "to": board.base_position(1 - side) + Vector3.UP * 2.0, "side": side, "kind": troop.kind, "source_type": "troop"})
 		else:
 			_event({"type": "shot", "from": troop.position, "to": target.position, "side": side, "kind": troop.kind, "source_type": "troop"})
 			if target_type == "troop": _damage_troop(target, damage, side)
@@ -268,33 +267,52 @@ func _update_troops(dt: float) -> void:
 func _spacing(kind: String, other_kind: String) -> float:
 	return 1.5 if kind == "hulk" or other_kind == "hulk" else 1.05
 
+## Progress is measured along the troop's lane (board.distance_along), so the
+## same spacing rule works on straight and winding lanes.
 func _advance_troop(troop: Dictionary, amount: float) -> void:
-	var direction := 1.0 if troop.side == 0 else -1.0
-	var progress: float = troop.position.x * direction
+	var side: int = troop.side
+	var progress: float = board.distance_along(side, troop.position)
 	var next_progress := progress + amount
 	for ally in troops:
-		if ally.side != troop.side or ally.id == troop.id or absf(ally.position.z - troop.position.z) > 0.01: continue
-		var ally_progress: float = ally.position.x * direction
+		if ally.side != side or ally.id == troop.id or ally.column != troop.column: continue
+		var ally_progress: float = board.distance_along(side, ally.position)
 		if ally_progress > progress + 0.001:
 			next_progress = minf(next_progress, ally_progress - _spacing(troop.kind, ally.kind))
 	# Ranged troops can still fire when a front-line ally prevents movement.
-	troop.position.x = maxf(progress, next_progress) * direction
+	_walk(troop, maxf(0.0, next_progress - progress))
+
+## Moves a troop `distance` along its lane, one board waypoint at a time.
+func _walk(troop: Dictionary, distance: float) -> void:
+	var lateral: float = FORMATION_OFFSETS[troop.column]
+	while distance > 0.00001:
+		var waypoint: Vector3 = board.next_location(troop.side, troop.position, lateral) + Vector3.UP * TROOP_HEIGHT
+		var to_waypoint: Vector3 = waypoint - troop.position
+		var gap := to_waypoint.length()
+		if gap < 0.00001: return # standing on the enemy base cell
+		var stride := minf(distance, gap)
+		troop.position += to_waypoint / gap * stride
+		distance -= stride
+
+## How far a troop still has to walk along its lane to reach the enemy base.
+func _lane_remaining(troop: Dictionary) -> float:
+	var side: int = troop.side
+	return board.distance_along(side, board.base_position(1 - side)) - board.distance_along(side, troop.position)
 
 func _update_bases(dt: float) -> void:
 	for side in range(2):
 		_base_timers[side] -= dt
 		if _base_timers[side] > 0: continue
-		var x := -18.0 if side == 0 else 18.0
 		var nearest := 6.0
 		var target: Dictionary = {}
 		for troop in troops:
-			var distance: float = absf(troop.position.x - x)
-			if troop.side != side and distance < nearest:
+			if troop.side == side: continue
+			var distance := _lane_remaining(troop)
+			if distance < nearest:
 				nearest = distance
 				target = troop
 		if target.is_empty(): continue
 		_base_timers[side] = 1.0
-		_event({"type": "shot", "from": Vector3(x, 3.2, 0), "to": target.position, "side": side, "kind": "base", "source_type": "base"})
+		_event({"type": "shot", "from": board.base_position(side) + Vector3.UP * 3.2, "to": target.position, "side": side, "kind": "base", "source_type": "base"})
 		_damage_troop(target, 8.0, side)
 
 func _damage_troop(troop: Dictionary, amount: float, attacker: int) -> bool:
