@@ -123,3 +123,7 @@ godot --headless --path . --script res://tests/combat_scene_test.gd
 The rules test covers purchases, combat, economy, the complete AI purchase catalog, formations, the board's pads and lane, projectile hits, targeting and modifiers, and the absence of timed match endings. The combat test runs real physics: towers fire when an enemy enters their range sphere, projectiles deal damage on contact, friendly or distant troops are ignored, pausing freezes combat, and frost and cannon effects apply. The scene test covers purchase controls, hotkeys, paused inspection, numeric health displays, all five ELO choices, win/loss previews matching saved match results, rating boundaries, save migration, and restart. It uses an isolated save file and leaves the real profile unchanged.
 
 For an optional rendered check, run `godot --path . --script res://tests/duel_visual_capture.gd`. It creates menu, battle, and paused-inspection PNGs in the project folder.
+
+## Disclaimer
+
+LLMs and AI like ChatGPT, were used in the making of this project mainly to facilitate all members in the functions and workings of the Godot application. Since the majority of us have never used Godot before, we needed the help from AI to navigate through menus, instantiating meshes, and learning how the game engine mechanics work. The overall logic and architecture of the game was created by the team, however.
