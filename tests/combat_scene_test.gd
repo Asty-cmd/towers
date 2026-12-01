@@ -8,7 +8,6 @@ extends SceneTree
 
 const Match = preload("res://game/duel_match.gd")
 const BoardScene = preload("res://levels/duel_01.tscn")
-const TroopScene = preload("res://scenes/troop/troop.tscn")
 
 var checks := 0
 var failures := 0
@@ -16,7 +15,6 @@ var board: Node
 var world: Node3D
 var shots: Node3D
 var m: RefCounted
-var troop_nodes := {}
 
 
 func _initialize() -> void:
@@ -47,10 +45,9 @@ func run_checks() -> void:
 	var landed := await _run_until(func() -> bool: return hulk.health.health < hp, 60)
 	check(landed and is_equal_approx(hulk.health.health, hp - 12.0), "the projectile collides with the troop and damages its HealthComponent")
 	await _frames(1)
-	var hulk_node: Node3D = troop_nodes[hulk.id]
-	check(hulk_node.health == hulk.health and hulk_node.health.get_parent() == hulk_node, "the troop node carries its HealthComponent as a child")
-	check(hulk_node.health_bar.visible, "the troop's health bar shows once it is hurt")
-	check(hulk_node.health_bar._back.mesh.size == Vector2(0.95, 0.1) and sentry.health_bar._back.mesh.size == Vector2(1.35, 0.12), "each scene's health bar uses the size set in the scene")
+	check(hulk.health.get_parent() == hulk, "the troop node carries its HealthComponent as a child")
+	check(hulk.health_bar.visible, "the troop's health bar shows once it is hurt")
+	check(hulk.health_bar._back.mesh.size == Vector2(0.95, 0.1) and sentry.health_bar._back.mesh.size == Vector2(1.35, 0.12), "each scene's health bar uses the size set in the scene")
 	check(not sentry.health_bar.visible, "an unhurt tower hides its health bar")
 	sentry.set_selected(true)
 	check(sentry.health_bar.visible, "a selected tower shows its health bar")
@@ -80,7 +77,7 @@ func run_checks() -> void:
 	_fresh_world()
 	_place(0, "frost", Vector2i(-2, 1))
 	var chilled := _spawn(1, "hulk", Vector3(-2, 0.5, 0))
-	var slowed := await _run_until(func() -> bool: return chilled.slow > 0.0, 150)
+	var slowed := await _run_until(func() -> bool: return chilled.slow_time > 0.0, 150)
 	check(slowed and is_equal_approx(chilled.slow_factor, 0.55), "frost projectiles slow the troop they hit")
 	_fresh_world()
 	_place(0, "cannon", Vector2i(-2, 1))
@@ -119,7 +116,6 @@ func _fresh_world() -> void:
 	world.add_child(shots)
 	m.world = world
 	m.projectile_parent = shots
-	troop_nodes.clear()
 
 
 func _clear_world() -> void:
@@ -133,38 +129,23 @@ func _place(side: int, kind: String, cell: Vector2i) -> Node3D:
 	return m.towers[-1].node
 
 
-func _spawn(side: int, kind: String, at: Vector3) -> Dictionary:
+## Spawns a troop through the match and moves it to `at`. The match is never
+## stepped, so troops stand still.
+func _spawn(side: int, kind: String, at: Vector3) -> Node3D:
 	m._spawn(side, kind)
-	var record: Dictionary = m.troops[-1]
-	record.position = at
-	var troop := TroopScene.instantiate()
-	world.add_child(troop)
-	troop.sync(record)
-	troop_nodes[record.id] = troop
-	return record
-
-
-## Keeps troop nodes on their (stationary) records and removes dead ones,
-## the part main's _sync_actors normally does.
-func _sync_troops() -> void:
-	for id in troop_nodes.keys():
-		var record: Dictionary = m.get_troop(id)
-		if record.is_empty():
-			troop_nodes[id].queue_free()
-			troop_nodes.erase(id)
-		else:
-			troop_nodes[id].sync(record)
+	var troop: Node3D = m.troops[-1]
+	troop.position = at
+	troop._set_on_lane(true) # troops queued at the base are hidden and out of their team group
+	return troop
 
 
 func _frames(count: int) -> void:
 	for i in count:
-		_sync_troops()
 		await physics_frame
 
 
 func _run_until(condition: Callable, max_frames: int) -> bool:
 	for i in max_frames:
-		_sync_troops()
 		await physics_frame
 		if condition.call():
 			return true
