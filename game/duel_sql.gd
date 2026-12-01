@@ -1,4 +1,4 @@
-class_name DuelRepository
+class_name DuelSql
 extends RefCounted
 
 const Rules = preload("res://game/duel_rules.gd")

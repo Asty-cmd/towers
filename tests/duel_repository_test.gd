@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Repository = preload("res://game/duel_repository.gd")
+const Repository = preload("res://game/duel_sql.gd")
 const DATABASE_PATH := "user://duel_repository_test.sqlite"
 
 var failures := 0

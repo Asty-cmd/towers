@@ -1,5 +1,5 @@
 extends SceneTree
-## Unit tests for the SQLite repository (game/duel_repository.gd). Each group's
+## Unit tests for the SQLite repository (game/duel_sql.gd). Each group's
 ## cases come from one test-design technique (CS180 Lec 9-12):
 ##   Black box: boundary values, a decision table, state transitions.
 ##   White box: edge coverage of the branches inside the repository.
@@ -7,7 +7,7 @@ extends SceneTree
 ##   constructor, so every case starts empty and leaves no file behind.
 ##   godot --headless --path . --script res://tests/duel_repository_unit_test.gd
 
-const Repository = preload("res://game/duel_repository.gd")
+const Repository = preload("res://game/duel_sql.gd")
 const Rules = preload("res://game/duel_rules.gd")
 const FILE_PATH := "user://duel_repository_unit_test.sqlite"
 const DEFAULT_PROFILE := {"elo": 200, "wins": 0, "losses": 0, "draws": 0, "matches": 0}

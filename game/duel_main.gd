@@ -1,7 +1,7 @@
 extends Node3D
 const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
-const ProfileRepository = preload("res://game/duel_repository.gd")
+const ProfileRepository = preload("res://game/duel_sql.gd")
 const Effects = preload("res://game/battle_effects.gd")
 const Hud = preload("res://scenes/ui/hud/duel_hud.gd")
 const HudState = preload("res://scenes/ui/hud/hud_state.gd")
