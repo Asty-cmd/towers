@@ -403,24 +403,18 @@ func _finish_match() -> void:
 	result_saved = true
 	placing_tower = false
 	var result: int = match_model.winner
-	var elo_before: int = profile.elo
-	profile.matches += 1
-	if result == 0:
-		profile.wins += 1
-	elif result == 1:
-		profile.losses += 1
-	else:
-		profile.draws += 1
 	var actual := 1.0 if result == 0 else (0.0 if result == 1 else 0.5)
-	profile.elo = Rules.elo_after_result(profile.elo, difficulty, actual)
 	var result_name := "win" if result == 0 else ("loss" if result == 1 else "draw")
 	var saved: bool = profile_repository.record_match(
 		result_name,
 		difficulty,
 		match_model.elapsed,
-		elo_before,
-		profile.elo
+		profile.elo,
+		Rules.elo_after_result(profile.elo, difficulty, actual)
 	)
+	# The database is the one copy of the profile; reload it after saving.
+	if saved:
+		profile = profile_repository.load_profile()
 	sounds.play(^"MatchEnd")
 	hud.show_result(result, match_model.elapsed, match_model.players[0].kills, match_model.players[0].sent, profile.elo)
 	if not saved:
