@@ -10,8 +10,8 @@ extends GridMap
 ## Cells are Vector2i(x, z) on GridMap layer y = 0. Every cell <-> world
 ## conversion goes through map_to_local / local_to_map plus the node's own
 ## transform, so the level can be moved, re-tiled or swapped without touching
-## any gameplay code. The match asks the board where troops go next; it never
-## does grid arithmetic itself.
+## any gameplay code. The match builds its lane queue (game/lane.gd) from
+## lane() and never does grid arithmetic itself.
 
 @export var display_name := "Frontline"
 @export var lane_tile: StringName = &"lane"
@@ -24,7 +24,6 @@ extends GridMap
 @export var spawn_steps := 1
 
 var _lanes := {}       # side -> Array[Vector2i], walking order (own base first)
-var _lane_index := {}  # side -> {Vector2i: index in that lane}
 
 
 # --- Cell <-> world
@@ -96,77 +95,13 @@ func base_position(side: int) -> Vector3:
 func lane(side: int) -> Array[Vector2i]:
 	if not _lanes.has(side):
 		var path := _find_lane(base_cells[side], base_cells[1 - side])
-		var index := {}
-		for i in path.size():
-			index[path[i]] = i
 		_lanes[side] = path
-		_lane_index[side] = index
 	return _lanes[side]
 
 
 ## Forget cached lanes after repainting tiles at runtime.
 func refresh() -> void:
 	_lanes.clear()
-	_lane_index.clear()
-
-
-## Where a new troop of `side` appears. `lateral` shifts it sideways from the
-## lane's centre line (formation columns).
-func spawn_location(side: int, lateral := 0.0) -> Vector3:
-	var path := lane(side)
-	var index := mini(spawn_steps, path.size() - 1)
-	return cell_to_world(path[index]) + _sideways(side, index) * lateral
-
-
-## The next place a troop of `side` standing at `world` should walk to: the
-## centre of the following lane cell, shifted by `lateral`. At the enemy base
-## it returns the base cell itself.
-func next_location(side: int, world: Vector3, lateral := 0.0) -> Vector3:
-	var path := lane(side)
-	var next := mini(_index_on_lane(side, world) + 1, path.size() - 1)
-	return cell_to_world(path[next]) + _sideways(side, next) * lateral
-
-
-## How far along its lane a troop at `world` has walked, measured from its own
-## base. Larger means closer to the enemy base.
-func distance_along(side: int, world: Vector3) -> float:
-	var path := lane(side)
-	var index := _index_on_lane(side, world)
-	var offset := world - cell_to_world(path[index])
-	offset.y = 0.0
-	return index * cell_size.x + offset.dot(_forward(side, index))
-
-
-func _index_on_lane(side: int, world: Vector3) -> int:
-	var path := lane(side)
-	var cell := world_to_cell(world)
-	if _lane_index[side].has(cell):
-		return _lane_index[side][cell]
-	# Off the lane: continue from the closest lane cell.
-	var best := 0
-	var best_distance := INF
-	for i in path.size():
-		var distance := Vector2(path[i] - cell).length_squared()
-		if distance < best_distance:
-			best_distance = distance
-			best = i
-	return best
-
-
-## Walking direction through lane cell `index` (flat, unit length).
-func _forward(side: int, index: int) -> Vector3:
-	var path := lane(side)
-	if path.size() < 2:
-		return Vector3.ZERO
-	var from := clampi(index - 1, 0, path.size() - 2)
-	var direction := cell_to_world(path[from + 1]) - cell_to_world(path[from])
-	direction.y = 0.0
-	return direction.normalized()
-
-
-## Right-hand side of the walking direction at lane cell `index`.
-func _sideways(side: int, index: int) -> Vector3:
-	return _forward(side, index).cross(Vector3.UP)
 
 
 ## Breadth-first search over lane tiles. Falls back to a straight hop (with a

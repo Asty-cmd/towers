@@ -92,13 +92,13 @@ New players begin at **200 ELO**. ELO cannot drop below **100**, and it has no u
 
 ## Project organization
 
-The original scene locations remain under `scenes/`. Shared prices and statistics are in `game/duel_rules.gd`, match rules in `game/duel_match.gd`, and AI purchase decisions in `game/duel_ai.gd`. The controller is `scenes/troop/duel_main.gd`; the expanded original controls are in `scenes/ui/duel_hud.gd`.
+The original scene locations remain under `scenes/`. Shared prices and statistics are in `game/duel_rules.gd`, match rules in `game/duel_match.gd`, and AI purchase decisions in `game/duel_ai.gd`. The controller is `game/duel_main.gd`; the expanded original controls are in `scenes/ui/duel_hud.gd`.
 
 The game follows a Model-View-Controller split:
 
 - **Model.** `game/duel_match.gd` holds the match state and rules.
 - **Views.** These are the tower, troop and projectile scenes.
-- **Controller.** `scenes/troop/duel_main.gd` creates the views and passes them the match.
+- **Controller.** `game/duel_main.gd` creates the views and passes them the match.
 
 **Board.** The level is a GridMap scene, `levels/duel_01.tscn`, painted with the tiles in `level/tiles.tres`. Its script, `level/board.gd`, works out build pads, the lane and positions. It converts between cells and world positions with the GridMap's `map_to_local` and `local_to_map`. The match receives the board through its constructor, so a new level only needs a new painted scene.
 
@@ -108,7 +108,7 @@ The game follows a Model-View-Controller split:
 - It tells friend from foe by groups (`game/teams.gd`).
 - It fires a projectile (`scenes/projectile/`) that homes in on the target.
 
-When the projectile's area touches a troop's hitbox, it passes its own `ProjectileStats` resource (local to the scene, so every shot has a private copy) to `DuelMatch.apply_hit`. Splash and slow effects are `ProjectileModifier` commands that `modifier_factory.gd` attaches to each tower; when it fires, they edit the new shot's stats.
+When the projectile's area touches a troop's hitbox, it damages that troop's `HealthComponent` directly (`take_damage(damage, stats)`). A troop's HP lives only in that component: the match creates it with the troop and only listens to its signals, crediting the tower named in the shot's `ProjectileStats` and paying the bounty when the troop dies. Melee blows and base shots go through the same `take_damage()`. Splash and slow effects are `ProjectileModifier` commands that `modifier_factory.gd` attaches to each tower; when it fires, they edit the new shot's stats.
 
 ## Validation
 

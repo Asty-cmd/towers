@@ -2,7 +2,6 @@ extends Node3D
 ## The original main scene remains the arena; the match model owns fair rules.
 const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
-const TroopScene = preload("res://scenes/troop/troop.tscn")
 const TowerScene = preload("res://scenes/tower/tower.tscn")
 const Effects = preload("res://game/battle_effects.gd")
 
@@ -20,7 +19,6 @@ var inspected: Dictionary = {}
 var inspected_target := -1
 var inspected_type := ""
 var tower_nodes: Dictionary = {}
-var troop_nodes: Dictionary = {}
 var profile := {"wins": 0, "losses": 0, "draws": 0, "elo": Rules.STARTING_ELO, "matches": 0}
 var save_path := "user://frontline_duel_profile.json"
 var result_saved := false
@@ -49,6 +47,7 @@ func _ready() -> void:
 	_setup_arena()
 	hud.action.connect(_action)
 	match_model = Match.new(board, difficulty)
+	match_model.troop_parent = self
 	_update_hud()
 	hud.show_menu(profile)
 
@@ -131,12 +130,13 @@ func start_match(options: Dictionary = {}) -> void:
 		voice.stop()
 		voice.stream_paused = false
 	_attack_sound_timer = 0.0
-	for actor in tower_nodes.values() + troop_nodes.values(): actor.queue_free()
+	for actor in tower_nodes.values(): actor.queue_free()
 	tower_nodes.clear()
-	troop_nodes.clear()
+	if match_model != null: match_model.clear_troops()
 	effects.clear()
 	for shot in projectiles.get_children(): shot.queue_free()
 	match_model = Match.new(board, difficulty)
+	match_model.troop_parent = self
 	playing = true
 	paused = false
 	result_saved = false
@@ -184,9 +184,9 @@ func _consume_events() -> void:
 			if event.type == "shot": _sound_attack(event)
 	match_model.events.clear()
 
-## Creates and removes actor scenes as the match adds and removes towers and
-## troops (main is the factory for views). Towers then update and fight on
-## their own; troops are still positioned from their match records here.
+## Creates and removes tower scenes as the match adds and removes towers
+## (main is the factory for tower views). Towers then fight on their own;
+## troop nodes are created by the match and run themselves.
 func _sync_actors() -> void:
 	var alive_towers: Dictionary = {}
 	for tower in match_model.towers:
@@ -203,18 +203,6 @@ func _sync_actors() -> void:
 			tower_nodes[id].queue_free()
 			tower_nodes.erase(id)
 			if id == selected: selected = -1
-	var alive_troops: Dictionary = {}
-	for troop in match_model.troops:
-		alive_troops[troop.id] = true
-		if not troop_nodes.has(troop.id):
-			var actor := TroopScene.instantiate()
-			add_child(actor)
-			troop_nodes[troop.id] = actor
-		troop_nodes[troop.id].sync(troop)
-	for id in troop_nodes.keys():
-		if not alive_troops.has(id):
-			troop_nodes[id].queue_free()
-			troop_nodes.erase(id)
 
 func _on_tower_fired(tower: Dictionary) -> void:
 	_sound_attack({"type": "shot", "source_type": "tower", "kind": tower.get("kind", ""), "side": tower.get("side", 0)})
@@ -342,9 +330,10 @@ func _mouse_cell() -> Vector2i:
 	if hit == null: return Vector2i(999, 999)
 	return board.world_to_cell(hit)
 
-func _entity_info(entity: Dictionary, type: String) -> Dictionary:
-	if entity.is_empty(): return {}
-	var info := entity.duplicate()
+## HUD details for a tower record or a troop node.
+func _entity_info(entity: Variant, type: String) -> Dictionary:
+	if entity == null or (entity is Dictionary and entity.is_empty()): return {}
+	var info: Dictionary = entity.duplicate() if type == "tower" else entity.info()
 	info["entity_type"] = type
 	if type == "tower":
 		var stats: Dictionary = Rules.tower_stats(entity.kind, entity.level)
@@ -392,10 +381,14 @@ func get_inspection_at(mouse: Vector2) -> Dictionary:
 	var closest := INF
 	for type in ["tower", "troop"]:
 		var entities: Array = match_model.towers if type == "tower" else match_model.troops
-		var nodes: Dictionary = tower_nodes if type == "tower" else troop_nodes
 		for entity in entities:
-			if not nodes.has(entity.id) or entity.hp <= 0: continue
-			var actor: Node3D = nodes[entity.id]
+			var actor: Node3D
+			if type == "tower":
+				if not tower_nodes.has(entity.id) or entity.hp <= 0: continue
+				actor = tower_nodes[entity.id]
+			else:
+				if not is_instance_valid(entity) or not entity.is_on_lane() or entity.health.is_dead(): continue
+				actor = entity
 			if not _actor_screen_rect(actor).has_point(mouse): continue
 			var depth := camera.global_position.distance_squared_to(actor.global_position)
 			if depth < closest:

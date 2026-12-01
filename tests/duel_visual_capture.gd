@@ -41,16 +41,16 @@ func capture() -> void:
 	root.get_texture().get_image().save_png("res://duel-battle.png")
 	game._set_pause(true)
 	game._update_hud()
-	var target: Dictionary = {}
+	var target: Node3D = null
 	for troop in game.match_model.troops:
-		if troop.side == 1:
+		if troop.side == 1 and troop.is_on_lane():
 			target = troop
 			break
-	if target.is_empty():
+	if target == null:
 		game.match_model._spawn(1, "ranger")
 		target = game.match_model.troops[-1]
 		target.position = Vector3(5, 0.5, 0.9)
-		target.hp -= 10
+		target.health.take_damage(10.0)
 		game._sync_actors()
 	var mouse: Vector2 = game.camera.unproject_position(target.position)
 	game._update_inspection(mouse)

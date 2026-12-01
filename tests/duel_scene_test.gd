@@ -74,7 +74,8 @@ func run_checks() -> void:
 	game.hud.send_button.pressed.emit()
 	game.hud.send_button.pressed.emit()
 	check(game.match_model.players[0].money == 420, "Each send press charges exactly one troop")
-	check(game.match_model.troop_counts(0) == 3 and game.troop_nodes.size() == 3, "Rapid repeated sends spawn one visible troop immediately, including preparation")
+	var on_lane: Array = game.match_model.troops.filter(func(troop: Node) -> bool: return troop.is_on_lane() and troop.visible)
+	check(game.match_model.troop_counts(0) == 3 and on_lane.size() == 1, "Rapid repeated sends: one troop takes the spawn cell, the rest queue at the base")
 	var prep_positions: Array = []
 	for troop in game.match_model.troops: prep_positions.append(troop.position)
 	game._process(0.05)
@@ -96,7 +97,7 @@ func run_checks() -> void:
 	tap(game, KEY_5)
 	game._action("skip")
 	game._process(0.05)
-	check(game.troop_nodes.size() >= 1, "Paid troops deploy into reusable scenes")
+	check(game.match_model.troops.size() >= 1 and game.match_model.troops[0].get_parent() == game, "Paid troops deploy as troop scenes under main")
 	var before_sent: int = game.match_model.players[0].sent
 	game._send()
 	game._send()
@@ -134,14 +135,14 @@ func run_checks() -> void:
 	check(game.hud.detail_label.text == left_title and game.hud.detail_stats.text == left_stats and game.hud.tip_label.text == left_description, "Tower hover does not replace build-selection text")
 	game.match_model.buy_research(1, "army")
 	game.match_model._spawn(1, "ranger")
-	var enemy: Dictionary = game.match_model.troops[-1]
+	var enemy: Node3D = game.match_model.troops[-1]
 	enemy.position = Vector3(6, 0.5, 0.9)
-	enemy.hp -= 13
+	enemy.health.take_damage(13.0)
 	game._sync_actors()
 	var enemy_mouse: Vector2 = game.camera.unproject_position(enemy.position)
 	info = game.get_inspection_at(enemy_mouse)
 	check(info.get("entity_type") == "troop" and info.get("side") == 1, "Enemy troop can be hover-inspected")
-	check(absf(float(info.get("hp", 0)) - enemy.hp) < 0.001, "Enemy hover reports remaining health")
+	check(absf(float(info.get("hp", 0)) - enemy.health.health) < 0.001, "Enemy hover reports remaining health")
 	check(absf(float(info.get("damage", 0)) - enemy.damage) < 0.001, "Enemy hover reports effective attack damage")
 	game._update_inspection(enemy_mouse)
 	game._update_hud()
@@ -225,7 +226,7 @@ func run_checks() -> void:
 	game._load_profile()
 	check(game.profile.elo == 1240 and game.profile.wins == 2, "Legacy saved rating migrates to ELO")
 	game._action("restart")
-	check(game.match_model.phase == "prep" and game.tower_nodes.is_empty() and game.troop_nodes.is_empty(), "Restart resets battle actors")
+	check(game.match_model.phase == "prep" and game.tower_nodes.is_empty() and game.match_model.troops.is_empty(), "Restart resets battle actors")
 	check(not game.paused and game.speed == 1 and not game.hud.result_layer, "Restart clears overlays and speed")
 	game.start_match({"difficulty": 4})
 	check(game.difficulty == 0 and game.match_model.difficulty == 0, "Ongoing duel cannot change difficulty through start options")
