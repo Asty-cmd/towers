@@ -22,6 +22,7 @@ albedo_color = Color(0.16078432, 0.16078432, 0.16078432, 1)
 collision_layer = 0
 collision_mask = 0
 script = ExtResource("1_1am8u")
+attacks_towers = true
 
 [node name="Color" type="MeshInstance3D" parent="." unique_id=1692483973]
 transform = Transform3D(0.925, 0, 0, 0, 0.15, 0, 0, 0, 1.025, 0, 0.42, 0)

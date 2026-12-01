@@ -8,7 +8,6 @@ extends SceneTree
 
 const Match = preload("res://game/duel_match.gd")
 const BoardScene = preload("res://levels/duel_01.tscn")
-const TowerScene = preload("res://scenes/tower/tower.tscn")
 const TroopScene = preload("res://scenes/troop/troop.tscn")
 
 var checks := 0
@@ -119,6 +118,8 @@ func _fresh_world() -> void:
 	root.add_child(world)
 	shots = Node3D.new()
 	world.add_child(shots)
+	m.world = world
+	m.projectile_parent = shots
 	troop_nodes.clear()
 
 
@@ -130,10 +131,7 @@ func _clear_world() -> void:
 func _place(side: int, kind: String, cell: Vector2i) -> Node3D:
 	m.players[side].money = 9999
 	m.buy_tower(side, kind, cell)
-	var tower := TowerScene.instantiate()
-	world.add_child(tower)
-	tower.setup(m, m.towers[-1], shots)
-	return tower
+	return m.towers[-1].node
 
 
 func _spawn(side: int, kind: String, at: Vector3) -> Dictionary:

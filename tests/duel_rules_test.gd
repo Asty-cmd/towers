@@ -85,7 +85,7 @@ func _initialize() -> void:
 	m.troops[0].put_on_lane(8) # beside the tower on (-2, 1)
 	hp = m.towers[0].hp
 	m.step(1.7)
-	check(m.towers[0].hp == hp and m.troops[0].cell_index < 8, "troops never attack towers; they walk past them")
+	check(m.towers[0].hp < hp and m.troops[0].cell_index == 8, "sappers stop to attack towers beside the lane")
 	m = fresh()
 	m.skip_prep()
 	m._spawn(0,"hulk")
