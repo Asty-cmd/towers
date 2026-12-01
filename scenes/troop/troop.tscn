@@ -4,6 +4,9 @@
 
 [sub_resource type="BoxMesh" id="BoxMesh_5s7t1"]
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
+resource_local_to_scene = true
+
 [node name="Troop" type="CharacterBody3D" unique_id=721057398]
 collision_layer = 0
 collision_mask = 0
@@ -11,3 +14,11 @@ script = ExtResource("1_44abo")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1039938196]
 mesh = SubResource("BoxMesh_5s7t1")
+
+[node name="Hitbox" type="Area3D" parent="." unique_id=1418820577]
+collision_layer = 2
+collision_mask = 0
+monitoring = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hitbox" unique_id=905361188]
+shape = SubResource("BoxShape3D_hitbox")

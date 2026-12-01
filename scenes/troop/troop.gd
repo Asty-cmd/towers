@@ -1,5 +1,12 @@
 extends CharacterBody3D
-## Keeps the original cube troop appearance; simulation supplies its position.
+## Keeps the original cube troop appearance; the match moves troops along the
+## board's lane and main copies each record here. The Hitbox (Area3D) is what
+## tower Range spheres sense and what projectiles collide with; group
+## membership (game/teams.gd) tells them which side this troop fights for.
+const Teams = preload("res://game/teams.gd")
+
+## The match record this node shows (main sets it when spawning the node).
+var troop_id := -1
 var _kind := ""
 var _side := -1
 var _details: Node3D
@@ -9,6 +16,7 @@ var _bar_fill_mesh: QuadMesh
 const BAR_SIZE := Vector2(0.95, 0.10)
 
 @onready var body: MeshInstance3D = $MeshInstance3D
+@onready var hitbox_shape: CollisionShape3D = $Hitbox/CollisionShape3D
 
 func _ready() -> void:
 	collision_layer = 0
@@ -24,12 +32,14 @@ func _ready() -> void:
 	_bar_fill.hide()
 
 func sync(data: Dictionary) -> void:
+	troop_id = data.get("id", troop_id)
 	position = data.get("position", position)
 	var kind: String = data.get("kind", "soldier")
 	var side: int = data.get("side", 0)
 	if kind != _kind or side != _side:
 		_kind = kind
 		_side = side
+		Teams.join(self, Teams.TROOPS, side)
 		_rebuild_details()
 	var hp: float = data.get("hp", 1.0)
 	var maximum: float = maxf(1.0, data.get("max_hp", hp))
@@ -53,6 +63,8 @@ func _rebuild_details() -> void:
 	mesh.size = dimensions
 	body.mesh = mesh
 	body.position.y = (dimensions.y - 1.0) * 0.5
+	hitbox_shape.shape.size = dimensions
+	hitbox_shape.position = body.position
 	var team := Color("809ab5") if _side == 0 else Color("b3827c")
 	_box(_details, Vector3(dimensions.x + 0.025, 0.15, dimensions.z + 0.025), Vector3(0, dimensions.y - 0.68, 0), team)
 	var direction := 1.0 if _side == 0 else -1.0

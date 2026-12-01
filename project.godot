@@ -23,6 +23,11 @@ window/size/window_width_override=1440
 window/size/window_height_override=900
 window/stretch/mode="viewport"
 
+[layer_names]
+
+3d_physics/layer_1="world"
+3d_physics/layer_2="troop_hitbox"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
