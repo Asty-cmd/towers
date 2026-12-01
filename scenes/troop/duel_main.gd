@@ -2,7 +2,13 @@ extends Node3D
 ## The original main scene remains the arena; the match model owns fair rules.
 const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
-const TroopScene = preload("res://scenes/troop/troop.tscn")
+const TROOP_SCENES := {
+	"soldier": preload("res://scenes/troop/troop.tscn"),
+	"runner": preload("res://scenes/troop/runner.tscn"),
+	"hulk": preload("res://scenes/troop/guardian.tscn"),
+	"sapper": preload("res://scenes/troop/sapper.tscn"),
+	"ranger": preload("res://scenes/troop/ranger.tscn"),
+}
 const TowerScene = preload("res://scenes/tower/tower.tscn")
 const Effects = preload("res://game/battle_effects.gd")
 
@@ -203,14 +209,23 @@ func _sync_actors() -> void:
 			tower_nodes[id].queue_free()
 			tower_nodes.erase(id)
 			if id == selected: selected = -1
+## troop spawning
 	var alive_troops: Dictionary = {}
 	for troop in match_model.troops:
 		alive_troops[troop.id] = true
+
 		if not troop_nodes.has(troop.id):
-			var actor := TroopScene.instantiate()
+			var kind: String = troop.get("kind", "soldier")
+			var scene: PackedScene = TROOP_SCENES.get(
+				kind,
+				TROOP_SCENES["soldier"]
+			)
+			var actor := scene.instantiate()
 			add_child(actor)
 			troop_nodes[troop.id] = actor
+
 		troop_nodes[troop.id].sync(troop)
+
 	for id in troop_nodes.keys():
 		if not alive_troops.has(id):
 			troop_nodes[id].queue_free()
