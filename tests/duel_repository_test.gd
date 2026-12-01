@@ -42,6 +42,9 @@ func _test_profile_and_match_history() -> void:
 	check(repository.record_match("loss", 1, 62.0, 216, 200), "Records a loss")
 	check(repository.record_match("draw", 2, 90.0, 200, 200), "Records a draw")
 	check(not repository.record_match("invalid", 0, 10.0, 200, 200), "Rejects an invalid result")
+	check(not repository.record_match("win", 99, 10.0, 200, 216), "Rejects an unknown difficulty")
+	check(not repository.record_match("win", 0, -1.0, 200, 216), "Rejects a negative duration")
+	check(not repository.record_match("loss", 0, 10.0, 200, 50), "Rejects ELO below the minimum")
 
 	profile = repository.load_profile()
 	check(

@@ -76,53 +76,22 @@ func record_match(
 ) -> bool:
 	if not _require_open("record match"):
 		return false
-	if result not in ["win", "loss", "draw"]:
-		push_error("Invalid match result '%s'." % result)
-		return false
-	if difficulty < 0 or difficulty >= Rules.DIFFICULTIES.size():
-		push_error("Invalid match difficulty: %d." % difficulty)
-		return false
-	if duration_seconds < 0.0:
-		push_error("Match duration cannot be negative.")
-		return false
-	if elo_before < Rules.MIN_ELO or elo_after < Rules.MIN_ELO:
-		push_error("Match ELO values cannot be below the minimum rating.")
-		return false
-
+	# The table CHECK constraints reject bad values; any failure rolls back both writes.
 	if not _execute("BEGIN IMMEDIATE;"):
 		return false
-	if not _execute(
+	var saved := _execute(
 		"INSERT INTO matches "
 		+ "(profile_id, result, difficulty, duration_seconds, elo_before, elo_after) "
 		+ "VALUES (?, ?, ?, ?, ?, ?);",
 		[PROFILE_ID, result, difficulty, duration_seconds, elo_before, elo_after]
-	):
-		_rollback()
-		return false
-
-	if not _execute(
-		"UPDATE profiles SET "
-		+ "elo = ?, "
-		+ "wins = wins + CASE WHEN ? = 'win' THEN 1 ELSE 0 END, "
-		+ "losses = losses + CASE WHEN ? = 'loss' THEN 1 ELSE 0 END, "
-		+ "draws = draws + CASE WHEN ? = 'draw' THEN 1 ELSE 0 END, "
+	) and _execute(
+		"UPDATE profiles SET elo = ?, wins = wins + ?, losses = losses + ?, draws = draws + ?, "
 		+ "matches = matches + 1 WHERE id = ?;",
-		[elo_after, result, result, result, PROFILE_ID]
-	):
+		[elo_after, int(result == "win"), int(result == "loss"), int(result == "draw"), PROFILE_ID]
+	) and _execute("COMMIT;")
+	if not saved:
 		_rollback()
-		return false
-	if not _execute("SELECT changes() AS affected_rows;"):
-		_rollback()
-		return false
-	var update_rows: Array = _database.query_result
-	if update_rows.is_empty() or int(update_rows[0].get("affected_rows", 0)) != 1:
-		push_error("Could not update the local profile after recording a match.")
-		_rollback()
-		return false
-	if not _execute("COMMIT;"):
-		_rollback()
-		return false
-	return true
+	return saved
 
 func _initialize_schema() -> bool:
 	if not _execute("PRAGMA user_version;"):
