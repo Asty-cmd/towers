@@ -64,7 +64,7 @@ func buy_tower(side: int, kind: String, cell: Vector2i) -> bool:
 	_id += 1
 	var hp: float = stats.hp * (1.0 + research[side].fortify * 0.2)
 	var position: Vector3 = board.cell_to_world(cell) + Vector3.UP * TOWER_HEIGHT
-	towers.append({"id": _id, "side": side, "kind": kind, "cell": cell, "position": position, "hp": hp, "max_hp": hp, "level": 1, "target": "First", "kills": 0, "damage_done": 0.0, "invested": int(stats.cost), "cooldown": 0.25})
+	towers.append({"id": _id, "side": side, "kind": kind, "cell": cell, "position": position, "hp": hp, "max_hp": hp, "level": 1, "target": "First", "kills": 0, "damage_done": 0.0, "invested": int(stats.cost)})
 	players[side].built += 1
 	_event({"type": "build", "to": position, "side": side})
 	return true
@@ -194,7 +194,8 @@ func _tick(dt: float) -> void:
 		prep_remaining -= dt
 		if prep_remaining <= 0: skip_prep()
 		return
-	_update_towers(dt)
+	# Towers are not stepped here: tower nodes sense, aim and fire on their own
+	# and report hits through apply_hit().
 	_update_troops(dt)
 	_update_bases(dt)
 	if players[0].health <= 0 or players[1].health <= 0:
@@ -214,39 +215,6 @@ func _spawn(side: int, kind: String) -> bool:
 	troops.append({"id": _id, "side": side, "kind": kind, "column": column, "position": position, "hp": hp, "max_hp": hp, "damage": stats.damage * multiplier, "speed": stats.speed, "cooldown": 0.1, "slow": 0.0, "slow_factor": 1.0})
 	_event({"type": "spawn", "to": position, "side": side})
 	return true
-
-func _update_towers(dt: float) -> void:
-	for tower in towers.duplicate():
-		if tower.hp <= 0: continue
-		tower.cooldown = maxf(0.0, tower.cooldown - dt)
-		if tower.cooldown > 0: continue
-		var stats: Dictionary = Rules.tower_stats(tower.kind, tower.level)
-		var target: Dictionary = {}
-		var best := -INF
-		for troop in troops:
-			if troop.side == tower.side or troop.hp <= 0: continue
-			if _distance(tower.position, troop.position) > stats.range: continue
-			var value := target_score(tower, troop)
-			if value > best:
-				best = value
-				target = troop
-		if target.is_empty(): continue
-		tower.cooldown = stats.interval
-		var damage := tower_damage(tower)
-		_event({"type": "shot", "from": tower.position + Vector3.UP * 1.0, "to": target.position, "side": tower.side, "kind": tower.kind, "source_type": "tower"})
-		var impact: Vector3 = target.position
-		if stats.splash > 0:
-			_event({"type": "explosion", "from": tower.position, "to": impact, "side": tower.side})
-			for troop in troops.duplicate():
-				if troop.side != tower.side and _distance(troop.position, impact) <= stats.splash:
-					tower.damage_done += minf(troop.hp, damage)
-					if _damage_troop(troop, damage, tower.side): tower.kills += 1
-		else:
-			if stats.slow > 0:
-				target.slow = 2.0
-				target.slow_factor = 1.0 - stats.slow
-			tower.damage_done += minf(target.hp, damage)
-			if _damage_troop(target, damage, tower.side): tower.kills += 1
 
 func _update_troops(dt: float) -> void:
 	for troop in troops.duplicate():

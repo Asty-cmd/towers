@@ -21,6 +21,8 @@ Choose a tower, press **Buy Tower** or **B**, then click an empty position in yo
 | Frost Tower | $80 | Slows a target for nearby defenses |
 | Longbow | $130 | Long-range, high-damage fire |
 
+Each tower opens fire when an enemy troop enters its range sphere. Its shots home in on the target and deal damage when they hit, so a fast target can sometimes be reached a moment later. Cannon shots explode on nearby enemies, and Frost shots slow the troop they hit.
+
 Click a friendly tower to upgrade it through three levels, cycle First / Strongest / Nearest targeting, or sell it for 70% of its total investment. Enemy troops can damage and destroy towers.
 
 ## Troops
@@ -95,10 +97,18 @@ The original scene locations remain under `scenes/`. Shared prices and statistic
 The game follows a Model-View-Controller split:
 
 - **Model.** `game/duel_match.gd` holds the match state and rules.
-- **Views.** These are the tower and troop scenes.
+- **Views.** These are the tower, troop and projectile scenes.
 - **Controller.** `scenes/troop/duel_main.gd` creates the views and passes them the match.
 
 **Board.** The level is a GridMap scene, `levels/duel_01.tscn`, painted with the tiles in `level/tiles.tres`. Its script, `level/board.gd`, works out build pads, the lane and positions. It converts between cells and world positions with the GridMap's `map_to_local` and `local_to_map`. The match receives the board through its constructor, so a new level only needs a new painted scene.
+
+**Towers.** Each tower (`scenes/tower/`) runs itself:
+
+- It senses enemies with a Range `Area3D` sphere.
+- It tells friend from foe by groups (`game/teams.gd`).
+- It fires a projectile (`scenes/projectile/`) that homes in on the target.
+
+When the projectile's area touches a troop's hitbox, it calls `DuelMatch.apply_hit`. Splash and slow effects are `ProjectileModifier` commands that `modifier_factory.gd` attaches to each tower's shots.
 
 ## Validation
 
@@ -107,8 +117,9 @@ Run these from the project folder, replacing `godot` with your Godot executable:
 ```text
 godot --headless --path . --script res://tests/duel_rules_test.gd
 godot --headless --path . --script res://tests/duel_scene_test.gd
+godot --headless --path . --script res://tests/combat_scene_test.gd
 ```
 
-The rules test covers purchases, combat, economy, the complete AI purchase catalog, formations, the board's pads and lane, and the absence of timed match endings. The scene test covers purchase controls, hotkeys, paused inspection, numeric health displays, all five ELO choices, win/loss previews matching saved match results, rating boundaries, save migration, and restart. It uses an isolated save file and leaves the real profile unchanged.
+The rules test covers purchases, combat, economy, the complete AI purchase catalog, formations, the board's pads and lane, projectile hits, targeting and modifiers, and the absence of timed match endings. The combat test runs real physics: towers fire when an enemy enters their range sphere, projectiles deal damage on contact, friendly or distant troops are ignored, pausing freezes combat, and frost and cannon effects apply. The scene test covers purchase controls, hotkeys, paused inspection, numeric health displays, all five ELO choices, win/loss previews matching saved match results, rating boundaries, save migration, and restart. It uses an isolated save file and leaves the real profile unchanged.
 
 For an optional rendered check, run `godot --path . --script res://tests/duel_visual_capture.gd`. It creates menu, battle, and paused-inspection PNGs in the project folder.

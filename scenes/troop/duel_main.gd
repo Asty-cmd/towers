@@ -35,6 +35,8 @@ var preview: MeshInstance3D
 var range_ring: MeshInstance3D
 var grid: Node3D
 var effects: Node3D
+## Parent for tower projectiles in flight; cleared when a match restarts.
+var projectiles: Node3D
 var tones: Dictionary = {}
 @onready var hud: Control = $CanvasLayer/HUD
 @onready var camera: Camera3D = $Camera3D
@@ -99,6 +101,9 @@ func _setup_arena() -> void:
 	range_ring.hide()
 	effects = Effects.new()
 	add_child(effects)
+	projectiles = Node3D.new()
+	projectiles.name = "Projectiles"
+	add_child(projectiles)
 	tone_player = AudioStreamPlayer.new()
 	tone_player.volume_db = -20
 	add_child(tone_player)
@@ -130,6 +135,7 @@ func start_match(options: Dictionary = {}) -> void:
 	tower_nodes.clear()
 	troop_nodes.clear()
 	effects.clear()
+	for shot in projectiles.get_children(): shot.queue_free()
 	match_model = Match.new(board, difficulty)
 	playing = true
 	paused = false
@@ -148,7 +154,11 @@ func start_match(options: Dictionary = {}) -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(hud) or match_model == null: return
 	_attack_sound_timer = maxf(0.0, _attack_sound_timer - delta)
-	if playing and not paused and match_model.phase != "ended":
+	var running: bool = playing and not paused and match_model.phase != "ended"
+	# Towers and projectiles run on their own clocks; this keeps them in step
+	# with the game speed and frozen while paused.
+	match_model.time_scale = float(speed) if running else 0.0
+	if running:
 		for tick in range(speed):
 			match_model.step(minf(delta, 0.05))
 			_consume_events()
@@ -174,6 +184,9 @@ func _consume_events() -> void:
 			if event.type == "shot": _sound_attack(event)
 	match_model.events.clear()
 
+## Creates and removes actor scenes as the match adds and removes towers and
+## troops (main is the factory for views). Towers then update and fight on
+## their own; troops are still positioned from their match records here.
 func _sync_actors() -> void:
 	var alive_towers: Dictionary = {}
 	for tower in match_model.towers:
@@ -181,8 +194,9 @@ func _sync_actors() -> void:
 		if not tower_nodes.has(tower.id):
 			var actor := TowerScene.instantiate()
 			add_child(actor)
+			actor.setup(match_model, tower, projectiles)
+			actor.fired.connect(_on_tower_fired)
 			tower_nodes[tower.id] = actor
-		tower_nodes[tower.id].sync(tower)
 		tower_nodes[tower.id].set_selected(tower.id == selected or tower.id == inspected_target)
 	for id in tower_nodes.keys():
 		if not alive_towers.has(id):
@@ -201,6 +215,9 @@ func _sync_actors() -> void:
 		if not alive_troops.has(id):
 			troop_nodes[id].queue_free()
 			troop_nodes.erase(id)
+
+func _on_tower_fired(tower: Dictionary) -> void:
+	_sound_attack({"type": "shot", "source_type": "tower", "kind": tower.get("kind", ""), "side": tower.get("side", 0)})
 
 func _choose_build() -> void:
 	if not _can_command() or match_model.is_sudden_death(): return

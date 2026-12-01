@@ -71,8 +71,9 @@ func _initialize() -> void:
 	m._spawn(1,"hulk")
 	m.troops[0].position = Vector3(-2,0.5,0)
 	var hp: float = m.troops[0].hp
-	m.step(1)
-	check(m.troops[0].hp < hp, "towers attack incoming opposing troops")
+	# Tower nodes fire projectiles; a projectile reaching a troop calls apply_hit.
+	# (tests/combat_scene_test.gd covers the physics side.)
+	check(m.apply_hit(m.troops[0].id, {"tower_id": m.towers[0].id, "side": 0, "damage": m.tower_damage(m.towers[0])}) and m.troops[0].hp == hp - 12.0, "tower projectile hits damage incoming opposing troops")
 	m = fresh()
 	m.buy_tower(0,"sentry",Vector2i(-2,1))
 	m.skip_prep()
