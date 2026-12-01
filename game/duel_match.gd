@@ -188,17 +188,14 @@ func _update_towers(dt: float) -> void:
 		var best := -INF
 		for troop in troops:
 			if troop.side == tower.side or troop.hp <= 0: continue
-			var dist := _distance(tower.position, troop.position)
-			if dist > stats.range: continue
-			var value: float = -troop.position.x if tower.side == 0 else troop.position.x
-			if tower.target == "Strongest": value = troop.hp
-			elif tower.target == "Nearest": value = -dist
+			if _distance(tower.position, troop.position) > stats.range: continue
+			var value := target_score(tower, troop)
 			if value > best:
 				best = value
 				target = troop
 		if target.is_empty(): continue
 		tower.cooldown = stats.interval
-		var damage: float = stats.damage * (1.0 + research[tower.side].fortify * 0.1)
+		var damage := tower_damage(tower)
 		_event({"type": "shot", "from": tower.position + Vector3.UP * 1.0, "to": target.position, "side": tower.side, "kind": tower.kind, "source_type": "tower"})
 		var impact: Vector3 = target.position
 		if stats.splash > 0:
@@ -314,6 +311,18 @@ func _update_bases(dt: float) -> void:
 		_base_timers[side] = 1.0
 		_event({"type": "shot", "from": board.base_position(side) + Vector3.UP * 3.2, "to": target.position, "side": side, "kind": "base", "source_type": "base"})
 		_damage_troop(target, 8.0, side)
+
+## Damage per shot including Fortify research.
+func tower_damage(tower: Dictionary) -> float:
+	return Rules.tower_stats(tower.kind, tower.level).damage * (1.0 + research[tower.side].fortify * 0.1)
+
+## How much `tower` wants to shoot `troop`; the highest score is the target.
+## First = furthest along its lane, Strongest = most HP, Nearest = closest.
+func target_score(tower: Dictionary, troop: Dictionary) -> float:
+	match tower.target:
+		"Strongest": return troop.hp
+		"Nearest": return -_distance(tower.position, troop.position)
+	return board.distance_along(troop.side, troop.position)
 
 func _damage_troop(troop: Dictionary, amount: float, attacker: int) -> bool:
 	if troop.hp <= 0: return false

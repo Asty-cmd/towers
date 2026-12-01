@@ -138,6 +138,8 @@ func _initialize() -> void:
 	_sudden_death_test()
 	print("\n=== BOARD TESTS ===")
 	_board_tests()
+	print("\n=== TARGETING TESTS ===")
+	_targeting_tests()
 
 	print("\n========== DUEL RULES TEST SUMMARY ==========")
 	print("Total checks: ", checks)
@@ -528,3 +530,24 @@ func _board_tests() -> void:
 	check(is_equal_approx(board.distance_along(0, Vector3(-16, 0, 0)), 2.0) and is_equal_approx(board.distance_along(1, Vector3(-16, 0, 0)), 34.0), "distance along is measured from each side's own base")
 	check(board.next_location(0, board.base_position(1)) == board.base_position(1), "at the enemy base the next location is the base itself")
 	print_test_summary("BOARD", start_checks, start_failures)
+
+# --- DuelMatch.target_score (which enemy a tower shoots) ----------------------
+
+func _targeting_tests() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	var m = fresh()
+	m.buy_tower(0, "sentry", Vector2i(-2, 1))
+	var tower: Dictionary = m.towers[0]
+	m._spawn(1, "hulk")
+	m._spawn(1, "runner")
+	var hulk: Dictionary = m.troops[0]
+	var runner: Dictionary = m.troops[1]
+	hulk.position = Vector3(-1, 0.5, 0)
+	runner.position = Vector3(-12, 0.5, 0)
+	check(m.target_score(tower, runner) > m.target_score(tower, hulk), "First prefers the enemy furthest along its lane")
+	m.cycle_target(0, tower.id)
+	check(tower.target == "Strongest" and m.target_score(tower, hulk) > m.target_score(tower, runner), "Strongest prefers the enemy with most HP")
+	m.cycle_target(0, tower.id)
+	check(tower.target == "Nearest" and m.target_score(tower, hulk) > m.target_score(tower, runner), "Nearest prefers the closest enemy")
+	print_test_summary("TARGETING", start_checks, start_failures)

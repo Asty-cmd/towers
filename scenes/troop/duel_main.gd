@@ -331,7 +331,7 @@ func _entity_info(entity: Dictionary, type: String) -> Dictionary:
 	info["entity_type"] = type
 	if type == "tower":
 		var stats: Dictionary = Rules.tower_stats(entity.kind, entity.level)
-		info["damage"] = stats.damage * (1.0 + match_model.research[entity.side].fortify * 0.1)
+		info["damage"] = match_model.tower_damage(entity)
 		info["range"] = stats.range
 		info["interval"] = stats.interval
 		info["name"] = stats.name
