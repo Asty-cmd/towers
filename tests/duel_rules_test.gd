@@ -37,8 +37,6 @@ func _initialize() -> void:
 	check(m.players[0].money == paid-Rules.upgrade_cost("sentry",1), "upgrade price matches catalog")
 	check(m.upgrade_tower(0,id) and m.towers[0].level == 3, "tower upgrades level three")
 	check(not m.upgrade_tower(0,id), "upgrade cap enforced")
-	m.cycle_target(0,id)
-	check(m.get_tower(id).target == "Strongest", "target priority cycles")
 	var investment: int = m.towers[0].invested
 	paid = m.players[0].money
 	check(m.sell_tower(0,id) and m.players[0].money == paid+floor(investment*.7), "selling returns70 percent investment")
@@ -146,7 +144,6 @@ func _initialize() -> void:
 	print("\n=== PROJECTILE HIT TESTS ===")
 	_projectile_hit_tests()
 	print("\n=== TARGETING TESTS ===")
-	_targeting_tests()
 	print("\n=== PROJECTILE MODIFIER TESTS ===")
 	_modifier_tests()
 	print("
@@ -684,27 +681,6 @@ func _projectile_hit_tests() -> void:
 	ally.health.take_damage(999.0, {"side": 1})
 	check(m.players[1].money == money + Rules.TROOPS.soldier.bounty and m.players[1].kills == 1, "melee and base kills pay the attacking side")
 	print_test_summary("PROJECTILE HITS", start_checks, start_failures)
-
-# --- DuelMatch.target_score (which enemy a tower shoots) ----------------------
-
-func _targeting_tests() -> void:
-	var start_checks := checks
-	var start_failures := failures
-	var m = fresh()
-	m.buy_tower(0, "sentry", Vector2i(-2, 1))
-	var tower: Dictionary = m.towers[0]
-	m._spawn(1, "hulk")
-	m._spawn(1, "runner")
-	var hulk: Node3D = m.troops[0]
-	var runner: Node3D = m.troops[1]
-	hulk.put_on_lane(9)   # x = 0, beside the tower
-	runner.put_on_lane(3) # x = -12, deep in the player's half
-	check(m.target_score(tower, runner) > m.target_score(tower, hulk), "First prefers the enemy furthest along its lane")
-	m.cycle_target(0, tower.id)
-	check(tower.target == "Strongest" and m.target_score(tower, hulk) > m.target_score(tower, runner), "Strongest prefers the enemy with most HP")
-	m.cycle_target(0, tower.id)
-	check(tower.target == "Nearest" and m.target_score(tower, hulk) > m.target_score(tower, runner), "Nearest prefers the closest enemy")
-	print_test_summary("TARGETING", start_checks, start_failures)
 
 # --- Projectile modifiers (command pattern) ----------------------------------
 

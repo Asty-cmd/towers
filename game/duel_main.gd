@@ -176,10 +176,9 @@ func _action(command: String, payload: Variant = null) -> void:
 			inspected_target = -1
 			inspected_type = ""
 			inspected.clear()
-		"upgrade", "sell", "target":
+		"upgrade", "sell":
 			if not _can_command() or selected < 0: return
-			if command == "target": match_model.cycle_target(0, selected)
-			elif command == "sell":
+			if command == "sell":
 				if match_model.sell_tower(0, selected): selected = -1
 			elif not match_model.upgrade_tower(0, selected): hud.notify_message("Cannot upgrade: maximum level or insufficient funds.")
 			_show_selection()

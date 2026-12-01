@@ -57,15 +57,11 @@ func _physics_process(delta: float) -> void:
 	cooldown = Rules.tower_stats(data.kind, data.level).interval
 	_fire(target)
 
-## The enemy troop in range the match's targeting rule likes best, or null.
+## The enemy troop in range furthest along its lane, or null.
 func pick_target() -> Node3D:
 	var best: Node3D = null
-	var best_score := -INF
 	for troop in enemies_in_range:
-		var score: float = match_model.target_score(data, troop)
-		if score > best_score:
-			best_score = score
-			best = troop
+		if best == null or troop.progress() > best.progress(): best = troop
 	return best
 
 func _fire(target: Node3D) -> void:

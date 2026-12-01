@@ -215,7 +215,6 @@ func run_checks() -> void:
 	game._action("resume")
 	check(not game.hud.menu.visible and game.playing, "Resume preserves existing match")
 	game.selected = tower.id
-	game._action("target")
 	game._action("sell")
 	check(game.match_model.get_tower(tower.id).is_empty() and game.selected == -1, "Sell clears scene selection")
 	game.match_model.phase = "ended"

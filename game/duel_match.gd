@@ -77,7 +77,7 @@ func buy_tower(side: int, kind: String, cell: Vector2i) -> bool:
 	_id += 1
 	var hp: float = stats.hp * (1.0 + research[side].fortify * 0.2)
 	var position: Vector3 = board.cell_to_world(cell) + Vector3.UP * TOWER_HEIGHT
-	var tower := {"id": _id, "side": side, "kind": kind, "cell": cell, "position": position, "hp": hp, "max_hp": hp, "level": 1, "target": "First", "kills": 0, "damage_done": 0.0, "invested": int(stats.cost)}
+	var tower := {"id": _id, "side": side, "kind": kind, "cell": cell, "position": position, "hp": hp, "max_hp": hp, "level": 1, "kills": 0, "damage_done": 0.0, "invested": int(stats.cost)}
 	tower.node = TowerScene.instantiate()
 	world.add_child(tower.node)
 	tower.node.setup(self, tower, projectile_parent)
@@ -155,11 +155,6 @@ func sell_tower(side: int, id: int) -> bool:
 	tower.node.queue_free()
 	_event({"type": "sell", "to": tower.position, "side": side})
 	return true
-
-func cycle_target(side: int, id: int) -> void:
-	var tower := get_tower(id)
-	if tower.is_empty() or tower.side != side or phase == "ended": return
-	tower.target = Rules.TARGETS[(Rules.TARGETS.find(tower.target) + 1) % Rules.TARGETS.size()]
 
 func buy_research(side: int, kind: String) -> bool:
 	if side not in [0,1] or phase == "ended" or not Rules.RESEARCH.has(kind) or research[side][kind] >= Rules.MAX_LEVEL: return _fail("Research is already at its maximum level.")
@@ -285,14 +280,6 @@ func _enemy_tower_near(side: int, at: Vector3, reach: float) -> Node3D:
 ## Damage per shot including Fortify research.
 func tower_damage(tower: Dictionary) -> float:
 	return Rules.tower_stats(tower.kind, tower.level).damage * (1.0 + research[tower.side].fortify * 0.1)
-
-## How much `tower` wants to shoot `troop`; the highest score is the target.
-## First = furthest along its lane, Strongest = most HP, Nearest = closest.
-func target_score(tower: Dictionary, troop: Node3D) -> float:
-	match tower.target:
-		"Strongest": return troop.health.health
-		"Nearest": return -_distance(tower.position, troop.position)
-	return troop.progress()
 
 ## Credits the tower whose projectile hurt a troop.
 func _on_troop_damaged(amount: float, source: Variant) -> void:
