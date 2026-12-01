@@ -1,6 +1,10 @@
 [gd_scene format=3 uid="uid://bu5ndgc62by8o"]
 
-[ext_resource type="Script" path="res://scenes/ui/duel_hud.gd" id="1_0mwgc"]
+[ext_resource type="Script" path="res://scenes/ui/hud/duel_hud.gd" id="1_0mwgc"]
+[ext_resource type="Theme" path="res://scenes/ui/hud/hud_theme.tres" id="theme"]
+[ext_resource type="Script" path="res://scenes/ui/hud/match_header.gd" id="match_header"]
+[ext_resource type="Script" path="res://scenes/ui/hud/purchase_controls.gd" id="purchase_controls"]
+[ext_resource type="Script" path="res://scenes/ui/hud/main_menu.gd" id="main_menu"]
 
 [node name="HUD" type="Control" unique_id=1440360327]
 layout_mode = 3
@@ -9,59 +13,996 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("theme")
 script = ExtResource("1_0mwgc")
 
-[node name="MoneyLabel" type="Label" parent="." unique_id=359220645]
+[node name="MatchHeader" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("match_header")
+
+[node name="MoneyLabel" type="Label" parent="MatchHeader" unique_id=359220645]
 layout_mode = 0
 offset_left = 24.0
-offset_top = 24.0
-offset_right = 97.0
-offset_bottom = 69.0
+offset_top = 18.0
+offset_right = 168.0
+offset_bottom = 61.0
 theme_override_font_sizes/font_size = 32
 text = "$100"
+clip_text = true
 
-[node name="EnemyBaseHealthBar" type="ProgressBar" parent="." unique_id=758533223]
+[node name="IncomeLabel" type="Label" parent="MatchHeader"]
 layout_mode = 0
-offset_left = 376.0
+offset_left = 26.0
 offset_top = 64.0
-offset_right = 776.0
-offset_bottom = 96.0
-value = 100.0
+offset_right = 166.0
+offset_bottom = 88.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 15
+text = "+$8 / sec"
+clip_text = true
 
-[node name="EnemyBaseLabel" type="Label" parent="." unique_id=1758188679]
+[node name="PlayerBaseLabel" type="Label" parent="MatchHeader"]
 layout_mode = 0
-offset_left = 376.0
-offset_top = 24.0
-offset_right = 776.0
-offset_bottom = 58.0
-theme_override_font_sizes/font_size = 24
+offset_left = 188.0
+offset_top = 20.0
+offset_right = 488.0
+offset_bottom = 49.0
+theme_type_variation = &"BlueLabel"
+theme_override_font_sizes/font_size = 22
+text = "Your Base"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="PlayerBaseHealthBar" type="ProgressBar" parent="MatchHeader"]
+layout_mode = 0
+offset_left = 188.0
+offset_top = 56.0
+offset_right = 488.0
+offset_bottom = 80.0
+mouse_filter = 2
+theme_type_variation = &"BlueBar"
+value = 100.0
+show_percentage = false
+
+[node name="PlayerHpLabel" type="Label" parent="MatchHeader"]
+layout_mode = 0
+offset_left = 188.0
+offset_top = 56.0
+offset_right = 488.0
+offset_bottom = 80.0
+theme_override_font_sizes/font_size = 14
+text = "500 / 500 HP"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="EnemyBaseHealthBar" type="ProgressBar" parent="MatchHeader" unique_id=758533223]
+layout_mode = 0
+offset_left = 952.0
+offset_top = 56.0
+offset_right = 1252.0
+offset_bottom = 83.0
+mouse_filter = 2
+theme_type_variation = &"RedBar"
+value = 100.0
+show_percentage = false
+
+[node name="EnemyBaseLabel" type="Label" parent="MatchHeader" unique_id=1758188679]
+layout_mode = 0
+offset_left = 952.0
+offset_top = 20.0
+offset_right = 1252.0
+offset_bottom = 49.0
+theme_type_variation = &"RedLabel"
+theme_override_font_sizes/font_size = 22
 text = "Enemy Base"
 horizontal_alignment = 1
+clip_text = true
 
-[node name="BuyTowerButton" type="Button" parent="." unique_id=1164697906]
+[node name="EnemyHpLabel" type="Label" parent="MatchHeader"]
 layout_mode = 0
-offset_left = 316.0
-offset_top = 552.0
-offset_right = 556.0
-offset_bottom = 616.0
-theme_override_font_sizes/font_size = 24
+offset_left = 952.0
+offset_top = 56.0
+offset_right = 1252.0
+offset_bottom = 80.0
+theme_override_font_sizes/font_size = 14
+text = "500 / 500 HP"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="PhaseLabel" type="Label" parent="MatchHeader"]
+layout_mode = 0
+offset_left = 520.0
+offset_top = 20.0
+offset_right = 920.0
+offset_bottom = 51.0
+theme_override_font_sizes/font_size = 23
+text = "PREPARATION"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="TimeLabel" type="Label" parent="MatchHeader"]
+layout_mode = 0
+offset_left = 520.0
+offset_top = 57.0
+offset_right = 920.0
+offset_bottom = 82.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 16
+text = "25 seconds to prepare"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="TitleLabel" type="Label" parent="MatchHeader"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 107.0
+offset_right = 284.0
+offset_bottom = 131.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 15
+text = "FRONTLINE: DUEL"
+clip_text = true
+
+[node name="ForcesLabel" type="Label" parent="MatchHeader"]
+layout_mode = 0
+offset_left = 292.0
+offset_top = 107.0
+offset_right = 942.0
+offset_bottom = 131.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 14
+text = ""
+clip_text = true
+
+[node name="SpeedButton" type="Button" parent="MatchHeader"]
+layout_mode = 0
+offset_left = 976.0
+offset_top = 102.0
+offset_right = 1031.0
+offset_bottom = 134.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+text = "1x"
+
+[node name="PauseButton" type="Button" parent="MatchHeader"]
+layout_mode = 0
+offset_left = 1233.0
+offset_top = 100.0
+offset_right = 1285.0
+offset_bottom = 136.0
+tooltip_text = "Pause · P / Space"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 25
+text = "Ⅱ"
+
+[node name="MenuButton" type="Button" parent="MatchHeader"]
+layout_mode = 0
+offset_left = 1297.0
+offset_top = 100.0
+offset_right = 1351.0
+offset_bottom = 136.0
+tooltip_text = "Menu"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 25
+text = "☰"
+
+[node name="SkipButton" type="Button" parent="MatchHeader"]
+layout_mode = 0
+offset_left = 564.0
+offset_top = 145.0
+offset_right = 876.0
+offset_bottom = 181.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 15
+text = "Ready / Skip prep [Space]"
+
+[node name="PurchaseControls" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("purchase_controls")
+
+[node name="Panel" type="Panel" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 682.0
+offset_right = 1430.0
+offset_bottom = 890.0
+
+[node name="BuyTowerButton" type="Button" parent="PurchaseControls" unique_id=1164697906]
+layout_mode = 0
+offset_left = 405.0
+offset_top = 755.0
+offset_right = 655.0
+offset_bottom = 807.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 22
 text = "Buy Tower - $50"
 
-[node name="CancelTowerButton" type="Button" parent="." unique_id=987315504]
+[node name="CancelTowerButton" type="Button" parent="PurchaseControls" unique_id=987315504]
 visible = false
 layout_mode = 0
-offset_left = 456.0
-offset_top = 552.0
-offset_right = 696.0
-offset_bottom = 616.0
-theme_override_font_sizes/font_size = 24
+offset_left = 405.0
+offset_top = 755.0
+offset_right = 655.0
+offset_bottom = 807.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 22
 text = "CANCEL [ESC]"
 
-[node name="SendTroopButton" type="Button" parent="." unique_id=730679947]
+[node name="SendTroopButton" type="Button" parent="PurchaseControls" unique_id=730679947]
 layout_mode = 0
-offset_left = 596.0
-offset_top = 552.0
-offset_right = 836.0
-offset_bottom = 616.0
-theme_override_font_sizes/font_size = 24
+offset_left = 778.0
+offset_top = 755.0
+offset_right = 1028.0
+offset_bottom = 807.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 22
 text = "Send Troop - $10"
+
+[node name="TowersHeading" type="Label" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 686.0
+offset_right = 556.0
+offset_bottom = 709.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 13
+text = "TOWERS  /  build on your side"
+clip_text = true
+
+[node name="TroopsHeading" type="Label" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 758.0
+offset_top = 686.0
+offset_right = 1388.0
+offset_bottom = 709.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 13
+text = "TROOPS  /  send toward the enemy base"
+clip_text = true
+
+[node name="TowerButtons" type="Control" parent="PurchaseControls"]
+layout_mode = 0
+mouse_filter = 2
+
+[node name="sentry" type="Button" parent="PurchaseControls/TowerButtons"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 711.0
+offset_right = 155.0
+offset_bottom = 742.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="cannon" type="Button" parent="PurchaseControls/TowerButtons"]
+layout_mode = 0
+offset_left = 163.0
+offset_top = 711.0
+offset_right = 294.0
+offset_bottom = 742.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="frost" type="Button" parent="PurchaseControls/TowerButtons"]
+layout_mode = 0
+offset_left = 302.0
+offset_top = 711.0
+offset_right = 433.0
+offset_bottom = 742.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="sniper" type="Button" parent="PurchaseControls/TowerButtons"]
+layout_mode = 0
+offset_left = 441.0
+offset_top = 711.0
+offset_right = 572.0
+offset_bottom = 742.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="TroopButtons" type="Control" parent="PurchaseControls"]
+layout_mode = 0
+mouse_filter = 2
+
+[node name="soldier" type="Button" parent="PurchaseControls/TroopButtons"]
+layout_mode = 0
+offset_left = 756.0
+offset_top = 711.0
+offset_right = 877.0
+offset_bottom = 742.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="runner" type="Button" parent="PurchaseControls/TroopButtons"]
+layout_mode = 0
+offset_left = 885.0
+offset_top = 711.0
+offset_right = 1006.0
+offset_bottom = 742.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="hulk" type="Button" parent="PurchaseControls/TroopButtons"]
+layout_mode = 0
+offset_left = 1014.0
+offset_top = 711.0
+offset_right = 1135.0
+offset_bottom = 742.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="sapper" type="Button" parent="PurchaseControls/TroopButtons"]
+layout_mode = 0
+offset_left = 1143.0
+offset_top = 711.0
+offset_right = 1264.0
+offset_bottom = 742.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="ranger" type="Button" parent="PurchaseControls/TroopButtons"]
+layout_mode = 0
+offset_left = 1272.0
+offset_top = 711.0
+offset_right = 1393.0
+offset_bottom = 742.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="DetailLabel" type="Label" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 751.0
+offset_right = 391.0
+offset_bottom = 776.0
+theme_override_font_sizes/font_size = 19
+text = "Sentry / $50"
+clip_text = true
+
+[node name="DetailStats" type="Label" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 780.0
+offset_right = 391.0
+offset_bottom = 803.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 13
+text = "Place on an empty tile in your half."
+clip_text = true
+
+[node name="TroopDetailLabel" type="Label" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 1050.0
+offset_top = 750.0
+offset_right = 1400.0
+offset_bottom = 775.0
+theme_override_font_sizes/font_size = 19
+text = "Troop / $10"
+horizontal_alignment = 2
+clip_text = true
+
+[node name="TroopDetailStats" type="Label" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 1050.0
+offset_top = 780.0
+offset_right = 1400.0
+offset_bottom = 803.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 13
+text = "HP 35 / Damage 7"
+horizontal_alignment = 2
+clip_text = true
+
+[node name="TroopDescription" type="Label" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 1050.0
+offset_top = 807.0
+offset_right = 1400.0
+offset_bottom = 843.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 13
+text = ""
+horizontal_alignment = 2
+autowrap_mode = 3
+clip_text = true
+
+[node name="UpgradeButton" type="Button" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 810.0
+offset_right = 163.0
+offset_bottom = 839.0
+tooltip_text = "Upgrade this tower [U]."
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 13
+text = "Upgrade [U]"
+
+[node name="SellButton" type="Button" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 171.0
+offset_top = 810.0
+offset_right = 276.0
+offset_bottom = 839.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 13
+text = "Sell [Del]"
+
+[node name="TargetButton" type="Button" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 284.0
+offset_top = 810.0
+offset_right = 463.0
+offset_bottom = 839.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 13
+text = "Target: First"
+
+[node name="TipLabel" type="Label" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 26.0
+offset_top = 807.0
+offset_right = 676.0
+offset_bottom = 843.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 14
+text = ""
+autowrap_mode = 3
+clip_text = true
+
+[node name="Research" type="Control" parent="PurchaseControls"]
+layout_mode = 0
+mouse_filter = 2
+
+[node name="economy" type="Button" parent="PurchaseControls/Research"]
+layout_mode = 0
+offset_left = 426.5
+offset_top = 848.0
+offset_right = 615.5
+offset_bottom = 877.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="army" type="Button" parent="PurchaseControls/Research"]
+layout_mode = 0
+offset_left = 625.5
+offset_top = 848.0
+offset_right = 814.5
+offset_bottom = 877.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="fortify" type="Button" parent="PurchaseControls/Research"]
+layout_mode = 0
+offset_left = 824.5
+offset_top = 848.0
+offset_right = 1013.5
+offset_bottom = 877.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="HotkeyLabel" type="Label" parent="PurchaseControls"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 880.0
+offset_right = 1416.0
+offset_bottom = 898.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 11
+text = "B  Buy tower     T  Send troop     1-4  Tower type     5-9  Troop type     Right click / Esc  Cancel     F  Speed"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="InspectionPopup" type="Panel" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 282.0
+offset_bottom = 108.0
+mouse_filter = 2
+theme_type_variation = &"InfoPanel"
+
+[node name="Details" type="Label" parent="InspectionPopup"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 9.0
+offset_right = 270.0
+offset_bottom = 99.0
+theme_override_font_sizes/font_size = 15
+text = ""
+autowrap_mode = 3
+clip_text = true
+
+[node name="MainMenu" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("main_menu")
+
+[node name="Shade" type="ColorRect" parent="MainMenu"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.15, 0.15, 0.15, 0.88)
+
+[node name="Panel" type="Panel" parent="MainMenu"]
+layout_mode = 0
+offset_left = 340.0
+offset_top = 155.0
+offset_right = 1100.0
+offset_bottom = 745.0
+theme_type_variation = &"DialogPanel"
+
+[node name="Title" type="Label" parent="MainMenu/Panel"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 26.0
+offset_right = 720.0
+offset_bottom = 94.0
+theme_override_font_sizes/font_size = 42
+text = "FRONTLINE: DUEL"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="Subtitle" type="Label" parent="MainMenu/Panel"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 99.0
+offset_right = 720.0
+offset_bottom = 129.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 20
+text = "PLAYER vs AI"
+horizontal_alignment = 1
+clip_text = true
+
+[node name="Intro" type="Label" parent="MainMenu/Panel"]
+layout_mode = 0
+offset_left = 60.0
+offset_top = 154.0
+offset_right = 700.0
+offset_bottom = 223.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 20
+text = "Build towers. Send troops. Destroy the opposing base.\nBoth sides earn money and pay for the same units and defenses."
+horizontal_alignment = 1
+autowrap_mode = 3
+clip_text = true
+
+[node name="DifficultyLabel" type="Label" parent="MainMenu/Panel"]
+layout_mode = 0
+offset_left = 130.0
+offset_top = 246.0
+offset_right = 330.0
+offset_bottom = 281.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 18
+text = "AI difficulty"
+clip_text = true
+
+[node name="DifficultyPicker" type="OptionButton" parent="MainMenu/Panel"]
+layout_mode = 0
+offset_left = 330.0
+offset_top = 242.0
+offset_right = 630.0
+offset_bottom = 286.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 20
+
+[node name="EloPreview" type="Label" parent="MainMenu/Panel"]
+layout_mode = 0
+offset_left = 60.0
+offset_top = 292.0
+offset_right = 700.0
+offset_bottom = 341.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 17
+text = ""
+horizontal_alignment = 1
+clip_text = true
+
+[node name="StartButton" type="Button" parent="MainMenu/Panel"]
+layout_mode = 0
+offset_left = 160.0
+offset_top = 353.0
+offset_right = 600.0
+offset_bottom = 398.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 23
+text = "START DUEL"
+
+[node name="ResumeButton" type="Button" parent="MainMenu/Panel"]
+visible = false
+layout_mode = 0
+offset_left = 160.0
+offset_top = 407.0
+offset_right = 600.0
+offset_bottom = 445.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 20
+text = "RESUME DUEL"
+
+[node name="HelpButton" type="Button" parent="MainMenu/Panel"]
+layout_mode = 0
+offset_left = 160.0
+offset_top = 459.0
+offset_right = 371.0
+offset_bottom = 499.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+text = "How to play"
+
+[node name="SoundButton" type="Button" parent="MainMenu/Panel"]
+layout_mode = 0
+offset_left = 389.0
+offset_top = 459.0
+offset_right = 600.0
+offset_bottom = 499.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+text = "Sound on"
+
+[node name="RecordLabel" type="Label" parent="MainMenu/Panel"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 521.0
+offset_right = 720.0
+offset_bottom = 556.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 17
+text = ""
+horizontal_alignment = 1
+clip_text = true
+
+[node name="HelpOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="Shade" type="ColorRect" parent="HelpOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.15, 0.15, 0.15, 0.88)
+
+[node name="Panel" type="Panel" parent="HelpOverlay"]
+layout_mode = 0
+offset_left = 220.0
+offset_top = 125.0
+offset_right = 1220.0
+offset_bottom = 775.0
+theme_type_variation = &"DialogPanel"
+
+[node name="Title" type="Label" parent="HelpOverlay/Panel"]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 24.0
+offset_right = 964.0
+offset_bottom = 72.0
+theme_override_font_sizes/font_size = 32
+text = "HOW TO PLAY"
+clip_text = true
+
+[node name="Intro" type="Label" parent="HelpOverlay/Panel"]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 90.0
+offset_right = 964.0
+offset_bottom = 160.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 20
+text = "Your base is on the left. The AI's base is on the right. Spend the same currency on both offense and defense. The first base to reach zero health loses."
+autowrap_mode = 3
+clip_text = true
+
+[node name="Build" type="Label" parent="HelpOverlay/Panel"]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 191.0
+offset_right = 482.0
+offset_bottom = 472.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 17
+text = "BUILD & DEFEND\n\nChoose a tower, then Buy Tower [B].\nClick an empty tile in your left half.\nThe preview turns green when placement is valid.\nThe middle route must stay clear.\nRight click / Esc cancels building.\n\nClick a tower to inspect it, upgrade [U],\nsell [Delete], or change target priority."
+autowrap_mode = 3
+clip_text = true
+
+[node name="Send" type="Label" parent="HelpOverlay/Panel"]
+layout_mode = 0
+offset_left = 518.0
+offset_top = 191.0
+offset_right = 964.0
+offset_bottom = 472.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 17
+text = "SEND & ATTACK\n\nChoose a troop [5-9], then Send [T].\nEach press sends one troop, with no cooldown.\nTroops appear immediately during preparation.\nAfter 25 seconds, both armies enter battle.\nTroops fight enemies, towers and the base.\n\nHover any troop or tower to see its stats.\nF  Speed     P / Esc  Pause\nSpace  Skip preparation / pause battle"
+autowrap_mode = 3
+clip_text = true
+
+[node name="Footer" type="Label" parent="HelpOverlay/Panel"]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 494.0
+offset_right = 964.0
+offset_bottom = 578.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 17
+text = "Income arrives continuously during combat. Research improves your economy, army and fortifications. Pause freezes battle while you inspect units. At 10:00, sudden death closes tower building for both sides. Existing towers can still be upgraded."
+autowrap_mode = 3
+clip_text = true
+
+[node name="BackButton" type="Button" parent="HelpOverlay/Panel"]
+layout_mode = 0
+offset_left = 674.0
+offset_top = 586.0
+offset_right = 964.0
+offset_bottom = 626.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 18
+text = "Back to menu"
+
+[node name="MatchResult" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="Shade" type="ColorRect" parent="MatchResult"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.15, 0.15, 0.15, 0.88)
+
+[node name="Panel" type="Panel" parent="MatchResult"]
+layout_mode = 0
+offset_left = 420.0
+offset_top = 155.0
+offset_right = 1020.0
+offset_bottom = 745.0
+theme_type_variation = &"DialogPanel"
+
+[node name="Title" type="Label" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 32.0
+offset_right = 564.0
+offset_bottom = 93.0
+theme_override_font_sizes/font_size = 43
+text = ""
+horizontal_alignment = 1
+clip_text = true
+
+[node name="Summary" type="Label" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 45.0
+offset_top = 119.0
+offset_right = 555.0
+offset_bottom = 186.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 20
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+clip_text = true
+
+[node name="DurationName" type="Label" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 220.0
+offset_right = 398.0
+offset_bottom = 250.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 18
+text = "Battle duration"
+clip_text = true
+
+[node name="Duration" type="Label" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 400.0
+offset_top = 220.0
+offset_right = 550.0
+offset_bottom = 250.0
+theme_override_font_sizes/font_size = 21
+text = ""
+horizontal_alignment = 2
+clip_text = true
+
+[node name="KillsName" type="Label" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 259.0
+offset_right = 398.0
+offset_bottom = 289.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 18
+text = "Troops defeated"
+clip_text = true
+
+[node name="Kills" type="Label" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 400.0
+offset_top = 259.0
+offset_right = 550.0
+offset_bottom = 289.0
+theme_override_font_sizes/font_size = 21
+text = ""
+horizontal_alignment = 2
+clip_text = true
+
+[node name="DeployedName" type="Label" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 298.0
+offset_right = 398.0
+offset_bottom = 328.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 18
+text = "Units deployed"
+clip_text = true
+
+[node name="Deployed" type="Label" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 400.0
+offset_top = 298.0
+offset_right = 550.0
+offset_bottom = 328.0
+theme_override_font_sizes/font_size = 21
+text = ""
+horizontal_alignment = 2
+clip_text = true
+
+[node name="EloName" type="Label" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 337.0
+offset_right = 398.0
+offset_bottom = 367.0
+theme_type_variation = &"MutedLabel"
+theme_override_font_sizes/font_size = 18
+text = "ELO"
+clip_text = true
+
+[node name="Elo" type="Label" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 400.0
+offset_top = 337.0
+offset_right = 550.0
+offset_bottom = 367.0
+theme_override_font_sizes/font_size = 21
+text = ""
+horizontal_alignment = 2
+clip_text = true
+
+[node name="PlayAgainButton" type="Button" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 55.0
+offset_top = 423.0
+offset_right = 545.0
+offset_bottom = 477.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 23
+text = "Play again"
+
+[node name="MainMenuButton" type="Button" parent="MatchResult/Panel"]
+layout_mode = 0
+offset_left = 55.0
+offset_top = 495.0
+offset_right = 545.0
+offset_bottom = 539.0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 20
+text = "Main menu"
+
+[node name="Toast" type="Label" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 340.0
+offset_top = 148.0
+offset_right = 1100.0
+offset_bottom = 184.0
+theme_type_variation = &"ToastLabel"
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 1
+clip_text = true
+
+[node name="DismissTimer" type="Timer" parent="Toast"]
+wait_time = 3.0
+one_shot = true
+
+[connection signal="pressed" from="MatchHeader/SpeedButton" to="." method="_on_command" binds= ["speed"]]
+[connection signal="pressed" from="MatchHeader/PauseButton" to="." method="_on_command" binds= ["pause"]]
+[connection signal="pressed" from="MatchHeader/MenuButton" to="." method="_on_command" binds= ["menu"]]
+[connection signal="pressed" from="MatchHeader/SkipButton" to="." method="_on_command" binds= ["skip"]]
+[connection signal="pressed" from="PurchaseControls/BuyTowerButton" to="." method="_on_command" binds= ["buy"]]
+[connection signal="pressed" from="PurchaseControls/CancelTowerButton" to="." method="_on_command" binds= ["cancel"]]
+[connection signal="pressed" from="PurchaseControls/SendTroopButton" to="." method="_on_command" binds= ["send"]]
+[connection signal="pressed" from="PurchaseControls/TowerButtons/sentry" to="." method="_on_command" binds= ["tower_kind", "sentry"]]
+[connection signal="pressed" from="PurchaseControls/TowerButtons/cannon" to="." method="_on_command" binds= ["tower_kind", "cannon"]]
+[connection signal="pressed" from="PurchaseControls/TowerButtons/frost" to="." method="_on_command" binds= ["tower_kind", "frost"]]
+[connection signal="pressed" from="PurchaseControls/TowerButtons/sniper" to="." method="_on_command" binds= ["tower_kind", "sniper"]]
+[connection signal="pressed" from="PurchaseControls/TroopButtons/soldier" to="." method="_on_command" binds= ["troop_kind", "soldier"]]
+[connection signal="pressed" from="PurchaseControls/TroopButtons/runner" to="." method="_on_command" binds= ["troop_kind", "runner"]]
+[connection signal="pressed" from="PurchaseControls/TroopButtons/hulk" to="." method="_on_command" binds= ["troop_kind", "hulk"]]
+[connection signal="pressed" from="PurchaseControls/TroopButtons/sapper" to="." method="_on_command" binds= ["troop_kind", "sapper"]]
+[connection signal="pressed" from="PurchaseControls/TroopButtons/ranger" to="." method="_on_command" binds= ["troop_kind", "ranger"]]
+[connection signal="pressed" from="PurchaseControls/UpgradeButton" to="." method="_on_command" binds= ["upgrade"]]
+[connection signal="pressed" from="PurchaseControls/SellButton" to="." method="_on_command" binds= ["sell"]]
+[connection signal="pressed" from="PurchaseControls/TargetButton" to="." method="_on_command" binds= ["target"]]
+[connection signal="pressed" from="PurchaseControls/Research/economy" to="." method="_on_command" binds= ["research", "economy"]]
+[connection signal="pressed" from="PurchaseControls/Research/army" to="." method="_on_command" binds= ["research", "army"]]
+[connection signal="pressed" from="PurchaseControls/Research/fortify" to="." method="_on_command" binds= ["research", "fortify"]]
+[connection signal="pressed" from="MainMenu/Panel/ResumeButton" to="." method="_on_command" binds= ["resume"]]
+[connection signal="pressed" from="MainMenu/Panel/SoundButton" to="." method="_on_command" binds= ["sound"]]
+[connection signal="pressed" from="MatchResult/Panel/PlayAgainButton" to="." method="_on_command" binds= ["restart"]]
+[connection signal="pressed" from="MatchResult/Panel/MainMenuButton" to="." method="_on_command" binds= ["menu"]]
+[connection signal="pressed" from="MainMenu/Panel/StartButton" to="." method="_on_start"]
+[connection signal="pressed" from="MainMenu/Panel/HelpButton" to="HelpOverlay" method="show"]
+[connection signal="pressed" from="HelpOverlay/Panel/BackButton" to="HelpOverlay" method="hide"]
+[connection signal="item_selected" from="MainMenu/Panel/DifficultyPicker" to="MainMenu" method="_update_elo_preview" unbinds=1]
+[connection signal="timeout" from="Toast/DismissTimer" to="Toast" method="hide"]

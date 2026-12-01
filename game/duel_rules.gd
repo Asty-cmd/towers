@@ -29,6 +29,10 @@ const STARTING_ELO := 200
 const MIN_ELO := 100
 const ELO_K := 32
 const TARGETS: Array = ["First", "Strongest", "Nearest"]
+## Highest tower and research level.
+const MAX_LEVEL := 3
+const SELL_REFUND := 0.7
+const ARMY_BONUS := 0.15
 
 static func difficulty_label(mode: int) -> String:
 	var rank := clampi(mode, 0, DIFFICULTIES.size() - 1)
@@ -60,10 +64,17 @@ static func tower_stats(kind: String, level: int = 1) -> Dictionary:
 static func troop_stats(kind: String) -> Dictionary:
 	return TROOPS.get(kind, {}).duplicate(true)
 
+## Troop health and damage multiplier at an Army research level.
+static func army_multiplier(level: int) -> float:
+	return 1.0 + level * ARMY_BONUS
+
+static func sell_value(invested: int) -> int:
+	return floori(invested * SELL_REFUND)
+
 static func upgrade_cost(kind: String, level: int) -> int:
-	if not TOWERS.has(kind) or level >= 3: return 0
+	if not TOWERS.has(kind) or level >= MAX_LEVEL: return 0
 	return int(round(TOWERS[kind].cost * (0.8 if level <= 1 else 1.3)))
 
 static func research_cost(kind: String, level: int) -> int:
-	if not RESEARCH.has(kind) or level >= 3: return 0
+	if not RESEARCH.has(kind) or level >= MAX_LEVEL: return 0
 	return int(RESEARCH[kind].cost) + level * 70
