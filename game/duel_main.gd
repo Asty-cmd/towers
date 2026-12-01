@@ -5,6 +5,8 @@ const Rules = preload("res://game/duel_rules.gd")
 const TowerScene = preload("res://scenes/tower/tower.tscn")
 const Effects = preload("res://game/battle_effects.gd")
 
+@export var troop_scenes: Dictionary[String, PackedScene] = {}
+
 var match_model: RefCounted
 var playing := false
 var paused := false
@@ -48,6 +50,7 @@ func _ready() -> void:
 	hud.action.connect(_action)
 	match_model = Match.new(board, difficulty)
 	match_model.troop_parent = self
+	match_model.troop_scenes = troop_scenes
 	_update_hud()
 	hud.show_menu(profile)
 
@@ -137,6 +140,7 @@ func start_match(options: Dictionary = {}) -> void:
 	for shot in projectiles.get_children(): shot.queue_free()
 	match_model = Match.new(board, difficulty)
 	match_model.troop_parent = self
+	match_model.troop_scenes = troop_scenes
 	playing = true
 	paused = false
 	result_saved = false

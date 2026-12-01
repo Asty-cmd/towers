@@ -10,7 +10,8 @@ extends RefCounted
 const Rules = preload("res://game/duel_rules.gd")
 const Brain = preload("res://game/duel_ai.gd")
 const Lane = preload("res://game/lane.gd")
-const TROOP_SCENES := {
+## Kind -> troop scene. duel_main injects its exported table.
+var troop_scenes: Dictionary = {
 	"soldier": preload("res://scenes/troop/troop.tscn"),
 	"runner": preload("res://scenes/troop/runner.tscn"),
 	"hulk": preload("res://scenes/troop/guardian.tscn"),
@@ -219,7 +220,7 @@ func _tick(dt: float) -> void:
 func _spawn(side: int, kind: String) -> bool:
 	if side not in [0, 1] or not Rules.TROOPS.has(kind) or troop_counts(side) >= 60: return false
 	_id += 1
-	var troop: Node3D = TROOP_SCENES[kind].instantiate()
+	var troop: Node3D = troop_scenes[kind].instantiate()
 	troop_parent.add_child(troop)
 	troop.setup(lane, _id, side, kind, 1.0 + research[side].army * 0.15)
 	troop.health.damaged.connect(_on_troop_damaged)
