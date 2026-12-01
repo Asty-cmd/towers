@@ -1,7 +1,16 @@
 extends RefCounted
-## Match authority. The scene presents this state; all purchases use this one API.
+## Match authority (the Model in MVC). The scene presents this state; all
+## purchases use this one API. Where things are on the battlefield is the
+## injected board's job (level/board.gd): the match asks it which cells each
+## side may build on and where they sit in the world, so a repainted or
+## swapped level needs no change here.
 const Rules = preload("res://game/duel_rules.gd")
 const Brain = preload("res://game/duel_ai.gd")
+## Height above the board surface for tower positions.
+const TOWER_HEIGHT := 1.5
+## The Board (a GridMap) this match is played on. Passed in, never looked up,
+## so tests choose the level (dependency injection).
+var board: Node
 var players: Array = []
 var towers: Array = []
 var troops: Array = []
@@ -21,7 +30,9 @@ var _base_timers: Array[float] = [0.0, 0.0]
 var _spawn_columns: Array[int] = [0, 0]
 const FORMATION_OFFSETS: Array[float] = [0.0, -0.9, 0.9]
 
-func _init(mode: int = 0, seed_value: int = randi()) -> void:
+func _init(level: Node, mode: int = 0, seed_value: int = randi()) -> void:
+	assert(level != null and level.has_method("pad_owner"), "A match needs a Board to play on.")
+	board = level
 	difficulty = clampi(mode, 0, Rules.DIFFICULTIES.size() - 1)
 	for side in range(2):
 		players.append({"money": 500.0, "health": 500.0, "max_health": 500.0, "income": 8.0, "kills": 0, "sent": 0, "damage": 0.0, "spent": 0.0, "built": 0})
@@ -33,8 +44,8 @@ func is_sudden_death() -> bool:
 
 func can_build(side: int, cell: Vector2i) -> bool:
 	if side not in [0, 1] or phase == "ended" or is_sudden_death(): return false
-	if absi(cell.x) > Rules.GRID_HALF_SIZE.x or absi(cell.y) > Rules.GRID_HALF_SIZE.y or cell.y == 0: return false
-	if (side == 0 and cell.x >= 0) or (side == 1 and cell.x <= 0): return false
+	# The painted level decides where each side may build; lane tiles never are pads.
+	if board.pad_owner(cell) != side: return false
 	var total := 0
 	for tower in towers:
 		if tower.cell == cell: return false
@@ -48,9 +59,10 @@ func buy_tower(side: int, kind: String, cell: Vector2i) -> bool:
 	if not _pay(side, stats.cost): return false
 	_id += 1
 	var hp: float = stats.hp * (1.0 + research[side].fortify * 0.2)
-	towers.append({"id": _id, "side": side, "kind": kind, "cell": cell, "position": Vector3(cell.x * 2, 1.5, cell.y * 2), "hp": hp, "max_hp": hp, "level": 1, "target": "First", "kills": 0, "damage_done": 0.0, "invested": int(stats.cost), "cooldown": 0.25})
+	var position: Vector3 = board.cell_to_world(cell) + Vector3.UP * TOWER_HEIGHT
+	towers.append({"id": _id, "side": side, "kind": kind, "cell": cell, "position": position, "hp": hp, "max_hp": hp, "level": 1, "target": "First", "kills": 0, "damage_done": 0.0, "invested": int(stats.cost), "cooldown": 0.25})
 	players[side].built += 1
-	_event({"type": "build", "to": Vector3(cell.x * 2, 1.5, cell.y * 2), "side": side})
+	_event({"type": "build", "to": position, "side": side})
 	return true
 
 func send_troop(side: int, kind: String, count: int = 1) -> bool:

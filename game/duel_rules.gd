@@ -1,6 +1,5 @@
 extends RefCounted
 ## Shared, symmetric prices and combat rules for the player and AI.
-const GRID_HALF_SIZE := Vector2i(7, 3)
 const TOWER_LIMIT := 18
 const SUDDEN_DEATH_TIME := 600.0 # Battle seconds
 const TOWERS: Dictionary = {

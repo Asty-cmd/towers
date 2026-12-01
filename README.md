@@ -12,7 +12,7 @@ At **10:00 on the battle clock**, sudden death closes tower construction for bot
 
 ## Towers
 
-Choose a tower, press **Buy Tower** or **B**, then click an empty position in your half. The preview snaps to the original two-unit grid: green means valid; red means blocked. Keep the central route clear. Building mode remains active while you can afford another tower. **Esc**, right click, or **Cancel** exits placement.
+Choose a tower, press **Buy Tower** or **B**, then click an empty position in your half. The outlined cells are your build pads, and the preview snaps to the original two-unit grid: green means valid; red means blocked. Keep the central route clear. Building mode remains active while you can afford another tower. **Esc**, right click, or **Cancel** exits placement.
 
 | Tower | Cost | Role |
 | --- | --- | --- |
@@ -92,6 +92,14 @@ New players begin at **200 ELO**. ELO cannot drop below **100**, and it has no u
 
 The original scene locations remain under `scenes/`. Shared prices and statistics are in `game/duel_rules.gd`, match rules in `game/duel_match.gd`, and AI purchase decisions in `game/duel_ai.gd`. The controller is `scenes/troop/duel_main.gd`; the expanded original controls are in `scenes/ui/duel_hud.gd`.
 
+The game follows a Model-View-Controller split:
+
+- **Model.** `game/duel_match.gd` holds the match state and rules.
+- **Views.** These are the tower and troop scenes.
+- **Controller.** `scenes/troop/duel_main.gd` creates the views and passes them the match.
+
+**Board.** The level is a GridMap scene, `levels/duel_01.tscn`, painted with the tiles in `level/tiles.tres`. Its script, `level/board.gd`, works out build pads, the lane and positions. It converts between cells and world positions with the GridMap's `map_to_local` and `local_to_map`. The match receives the board through its constructor, so a new level only needs a new painted scene.
+
 ## Validation
 
 Run these from the project folder, replacing `godot` with your Godot executable:
@@ -101,6 +109,6 @@ godot --headless --path . --script res://tests/duel_rules_test.gd
 godot --headless --path . --script res://tests/duel_scene_test.gd
 ```
 
-The rules test covers purchases, combat, economy, the complete AI purchase catalog, formations, and the absence of timed match endings. The scene test covers purchase controls, hotkeys, paused inspection, numeric health displays, all five ELO choices, win/loss previews matching saved match results, rating boundaries, save migration, and restart. It uses an isolated save file and leaves the real profile unchanged.
+The rules test covers purchases, combat, economy, the complete AI purchase catalog, formations, the board's pads and lane, and the absence of timed match endings. The scene test covers purchase controls, hotkeys, paused inspection, numeric health displays, all five ELO choices, win/loss previews matching saved match results, rating boundaries, save migration, and restart. It uses an isolated save file and leaves the real profile unchanged.
 
 For an optional rendered check, run `godot --path . --script res://tests/duel_visual_capture.gd`. It creates menu, battle, and paused-inspection PNGs in the project folder.

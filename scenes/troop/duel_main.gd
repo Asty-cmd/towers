@@ -38,12 +38,15 @@ var effects: Node3D
 var tones: Dictionary = {}
 @onready var hud: Control = $CanvasLayer/HUD
 @onready var camera: Camera3D = $Camera3D
+## The level (level/board.gd on a GridMap). Swap the Board node in main.tscn
+## for another painted level and the rules and AI follow it.
+@onready var board: GridMap = $Board
 
 func _ready() -> void:
 	_load_profile()
 	_setup_arena()
 	hud.action.connect(_action)
-	match_model = Match.new(difficulty)
+	match_model = Match.new(board, difficulty)
 	_update_hud()
 	hud.show_menu(profile)
 
@@ -67,25 +70,15 @@ func _setup_arena() -> void:
 	camera.position = Vector3(0, 28, 16.2)
 	camera.look_at(Vector3.ZERO)
 	camera.v_offset = -1.5
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2(34, 16)
-	var floor_node := MeshInstance3D.new()
-	floor_node.mesh = floor_mesh
-	floor_node.position.y = -0.05
-	floor_node.material_override = _material(Color("494949"))
-	add_child(floor_node)
-	# A single, straight route between the bases, never a maze or wave circuit.
-	_box(Vector3(33, 0.025, 3.2), Vector3(0, -0.015, 0), Color("505050"))
-	for x in range(-14, 16, 4):
-		_box(Vector3(0.38, 0.025, 0.07), Vector3(x, 0.01, 0), Color("777777"))
-	for z in range(-7, 8, 2):
-		_box(Vector3(0.055, 0.025, 0.8), Vector3(0, 0.01, z), Color("737373"))
+	# The ground, lane and build pads are painted tiles on the Board GridMap.
+	# Placement mode outlines the player's own pads, read from the board.
 	grid = Node3D.new()
 	add_child(grid)
-	for x in range(-15, 16, 2):
-		_box(Vector3(0.025, 0.015, 14), Vector3(x, 0.015, 0), Color("666666"), grid)
-	for z in range(-7, 8, 2):
-		_box(Vector3(30, 0.015, 0.025), Vector3(0, 0.015, z), Color("666666"), grid)
+	for cell in board.pad_cells(0):
+		var center: Vector3 = board.cell_to_world(cell)
+		for edge in [Vector3(0, 0, -0.97), Vector3(0, 0, 0.97), Vector3(-0.97, 0, 0), Vector3(0.97, 0, 0)]:
+			var size := Vector3(1.94, 0.015, 0.035) if edge.x == 0 else Vector3(0.035, 0.015, 1.94)
+			_box(size, center + edge + Vector3.UP * 0.015, Color("6f7d8c"), grid)
 	grid.hide()
 	preview = MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -137,7 +130,7 @@ func start_match(options: Dictionary = {}) -> void:
 	tower_nodes.clear()
 	troop_nodes.clear()
 	effects.clear()
-	match_model = Match.new(difficulty)
+	match_model = Match.new(board, difficulty)
 	playing = true
 	paused = false
 	result_saved = false
@@ -327,9 +320,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _mouse_cell() -> Vector2i:
 	var mouse := get_viewport().get_mouse_position()
 	if mouse.y < 145 or mouse.y >= 675: return Vector2i(999, 999)
-	var hit: Variant = Plane(Vector3.UP, 0).intersects_ray(camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
+	var ground := Plane(Vector3.UP, board.global_position.y)
+	var hit: Variant = ground.intersects_ray(camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
 	if hit == null: return Vector2i(999, 999)
-	return Vector2i(roundi(hit.x / 2.0), roundi(hit.z / 2.0))
+	return board.world_to_cell(hit)
 
 func _entity_info(entity: Dictionary, type: String) -> Dictionary:
 	if entity.is_empty(): return {}
@@ -422,13 +416,14 @@ func _update_preview() -> void:
 	range_ring.visible = false
 	if placing_tower and _can_command():
 		var cell := _mouse_cell()
-		if absi(cell.x) > 8 or absi(cell.y) > 4: return
+		if not board.has_cell(cell): return
+		var center: Vector3 = board.cell_to_world(cell)
 		preview.show()
-		preview.position = Vector3(cell.x * 2, 1.5, cell.y * 2)
+		preview.position = center + Vector3.UP * Match.TOWER_HEIGHT
 		var valid: bool = match_model.can_build(0, cell) and match_model.players[0].money >= Rules.TOWERS[tower_kind].cost
 		preview.material_override = _material(Color(0.18, 0.6, 0.2, 0.5) if valid else Color(0.7, 0.15, 0.15, 0.5))
 		range_ring.show()
-		range_ring.position = Vector3(cell.x * 2, 0.07, cell.y * 2)
+		range_ring.position = center + Vector3.UP * 0.07
 		range_ring.scale = Vector3.ONE * float(Rules.TOWERS[tower_kind].range)
 	elif selected >= 0:
 		var tower: Dictionary = match_model.get_tower(selected)

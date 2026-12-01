@@ -108,7 +108,7 @@ func _initialize() -> void:
 	paid = m.players[0].money
 	check(m.troop_counts(0) == 60 and not m.send_troop(0,"soldier") and m.players[0].money == paid, "live troop capacity rejects the61st order without charge")
 	# The AI buys both kinds of unit; it cannot obtain free initial defenses.
-	m = Match.new(0,42)
+	m = Match.new(board, 0,42)
 	m.step(25.5)
 	check(m.players[1].built > 0 and m.players[1].sent > 0, "AI prepares both towers and troops")
 	check(m.players[1].spent > 0 and m.players[1].money < 500, "AI purchases consume real money")
@@ -148,7 +148,7 @@ func _initialize() -> void:
 	quit(0 if failures == 0 else 1)
 
 func fresh() -> RefCounted:
-	var m = Match.new(0,42)
+	var m = Match.new(board, 0,42)
 	m.ai_enabled = false
 	return m
 
@@ -209,7 +209,7 @@ func _strategy_test() -> void:
 	var start_checks := checks
 	var start_failure := failures
 	
-	var m = Match.new(0,42)
+	var m = Match.new(board, 0,42)
 	m.buy_research(0,"army")
 	for index in range(3): m.send_troop(0,"hulk")
 	for index in range(4): m.send_troop(0,"sapper")
@@ -238,7 +238,7 @@ func _difficulty_tests() -> void:
 	
 	check(Rules.DIFFICULTIES.size() == 5, "five opponent difficulties")
 	for mode in range(5):
-		var m = Match.new(mode,42)
+		var m = Match.new(board, mode,42)
 		m.ai_enabled = false
 		check(m.difficulty == mode and m.ai.difficulty == mode, "all five ranks survive model/brain initialization")
 		check(m.players[0].money == 500 and m.players[1].money == 500 and m.players[0].health == m.players[1].health, "rank never changes starting money or health")
@@ -275,7 +275,7 @@ func _decision_seed(roll: int, index: int = 0, choices: int = 1) -> int:
 	return -1
 
 func _ai_match(seed_value: int, own_count: int, mode: int = 0) -> RefCounted:
-	var m = Match.new(mode, seed_value)
+	var m = Match.new(board, mode, seed_value)
 	m.players[1].money = 9999
 	m.buy_tower(0, "sentry", Vector2i(-1, 1))
 	for index in range(own_count):
