@@ -43,7 +43,7 @@ func capture() -> void:
 	game._update_hud()
 	var target: Node3D = null
 	for troop in game.match_model.troops:
-		if troop.side == 1 and troop.is_on_lane():
+		if troop.side == 1 and troop.cell_index >= 0:
 			target = troop
 			break
 	if target == null:

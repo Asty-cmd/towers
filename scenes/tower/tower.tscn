@@ -2,20 +2,230 @@
 
 [ext_resource type="Script" path="res://scenes/tower/tower.gd" id="1"]
 [ext_resource type="Script" path="res://scenes/components/health_component.gd" id="2_health"]
-[ext_resource type="Script" path="res://scenes/components/health_bar_3d.gd" id="3_bar"]
+[ext_resource type="PackedScene" path="res://scenes/components/health_bar_3d.tscn" id="3_bar"]
 
-[sub_resource type="BoxMesh" id="BoxMesh_cbpws"]
+[sub_resource type="StandardMaterial3D" id="Mat_body"]
+albedo_color = Color(0.145098, 0.145098, 0.145098, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_team"]
+resource_local_to_scene = true
+albedo_color = Color(0.454902, 0.552941, 0.654902, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_dark"]
+albedo_color = Color(0.188235, 0.188235, 0.188235, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_frost_ring"]
+albedo_color = Color(0.505882, 0.552941, 0.588235, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_frost_cap"]
+albedo_color = Color(0.364706, 0.427451, 0.462745, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_pip"]
+albedo_color = Color(0.694118, 0.694118, 0.67451, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_select"]
+shading_mode = 0
+albedo_color = Color(0.47451, 0.588235, 0.690196, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="Box_pip"]
+size = Vector3(0.16, 0.08, 0.035)
+
+[sub_resource type="BoxMesh" id="Box_select_x"]
+size = Vector3(0.075, 0.035, 1.6)
+
+[sub_resource type="BoxMesh" id="Box_select_z"]
+size = Vector3(1.6, 0.035, 0.075)
+
+[sub_resource type="BoxMesh" id="Box_sentry_body"]
 size = Vector3(1, 3, 1)
 
-[sub_resource type="SphereShape3D" id="SphereShape3D_range"]
-resource_local_to_scene = true
-radius = 7.0
+[sub_resource type="BoxMesh" id="Box_sentry_band"]
+size = Vector3(1.025, 0.18, 1.025)
+
+[sub_resource type="BoxMesh" id="Box_cannon_body"]
+size = Vector3(1.3, 2.65, 1.3)
+
+[sub_resource type="BoxMesh" id="Box_cannon_band"]
+size = Vector3(1.325, 0.18, 1.325)
+
+[sub_resource type="BoxMesh" id="Box_cannon_barrel"]
+size = Vector3(0.8, 0.4, 0.4)
+
+[sub_resource type="BoxMesh" id="Box_frost_body"]
+size = Vector3(0.82, 3.3, 0.82)
+
+[sub_resource type="BoxMesh" id="Box_frost_band"]
+size = Vector3(0.845, 0.18, 0.845)
+
+[sub_resource type="BoxMesh" id="Box_frost_ring"]
+size = Vector3(1.05, 0.14, 1.05)
+
+[sub_resource type="BoxMesh" id="Box_frost_cap"]
+size = Vector3(0.45, 0.24, 0.45)
+
+[sub_resource type="BoxMesh" id="Box_sniper_body"]
+size = Vector3(0.8, 3.6, 0.8)
+
+[sub_resource type="BoxMesh" id="Box_sniper_band"]
+size = Vector3(0.825, 0.18, 0.825)
+
+[sub_resource type="BoxMesh" id="Box_sniper_bow"]
+size = Vector3(1.3, 0.18, 0.2)
+
+[sub_resource type="SphereShape3D" id="Range_7_0"]
+radius = 7
+
+[sub_resource type="SphereShape3D" id="Range_7_5"]
+radius = 7.5
+
+[sub_resource type="SphereShape3D" id="Range_7_7"]
+radius = 7.7
+
+[sub_resource type="SphereShape3D" id="Range_8_2"]
+radius = 8.2
+
+[sub_resource type="SphereShape3D" id="Range_8_4"]
+radius = 8.4
+
+[sub_resource type="SphereShape3D" id="Range_8_9"]
+radius = 8.9
+
+[sub_resource type="SphereShape3D" id="Range_11_0"]
+radius = 11
+
+[sub_resource type="SphereShape3D" id="Range_11_7"]
+radius = 11.7
+
+[sub_resource type="SphereShape3D" id="Range_12_4"]
+radius = 12.4
 
 [node name="Tower" type="Node3D" unique_id=488653753]
 script = ExtResource("1")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=20059288]
-mesh = SubResource("BoxMesh_cbpws")
+[node name="Model" type="Node3D" parent="."]
+
+[node name="sentry" type="Node3D" parent="Model"]
+visible = false
+
+[node name="Body" type="MeshInstance3D" parent="Model/sentry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("Box_sentry_body")
+material_override = SubResource("Mat_body")
+
+[node name="Band" type="MeshInstance3D" parent="Model/sentry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+mesh = SubResource("Box_sentry_band")
+material_override = SubResource("Mat_team")
+
+[node name="cannon" type="Node3D" parent="Model"]
+visible = false
+
+[node name="Body" type="MeshInstance3D" parent="Model/cannon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.175, 0)
+mesh = SubResource("Box_cannon_body")
+material_override = SubResource("Mat_body")
+
+[node name="Band" type="MeshInstance3D" parent="Model/cannon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+mesh = SubResource("Box_cannon_band")
+material_override = SubResource("Mat_team")
+
+[node name="Barrel" type="MeshInstance3D" parent="Model/cannon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 0.75, 0)
+mesh = SubResource("Box_cannon_barrel")
+material_override = SubResource("Mat_dark")
+
+[node name="frost" type="Node3D" parent="Model"]
+visible = false
+
+[node name="Body" type="MeshInstance3D" parent="Model/frost"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+mesh = SubResource("Box_frost_body")
+material_override = SubResource("Mat_body")
+
+[node name="Band" type="MeshInstance3D" parent="Model/frost"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+mesh = SubResource("Box_frost_band")
+material_override = SubResource("Mat_team")
+
+[node name="Ring" type="MeshInstance3D" parent="Model/frost"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+mesh = SubResource("Box_frost_ring")
+material_override = SubResource("Mat_frost_ring")
+
+[node name="Cap" type="MeshInstance3D" parent="Model/frost"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, 0)
+mesh = SubResource("Box_frost_cap")
+material_override = SubResource("Mat_frost_cap")
+
+[node name="sniper" type="Node3D" parent="Model"]
+visible = false
+
+[node name="Body" type="MeshInstance3D" parent="Model/sniper"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+mesh = SubResource("Box_sniper_body")
+material_override = SubResource("Mat_body")
+
+[node name="Band" type="MeshInstance3D" parent="Model/sniper"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+mesh = SubResource("Box_sniper_band")
+material_override = SubResource("Mat_team")
+
+[node name="Bow" type="MeshInstance3D" parent="Model/sniper"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 1.65, 0)
+mesh = SubResource("Box_sniper_bow")
+material_override = SubResource("Mat_dark")
+
+[node name="Pips" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.9, 0.52)
+
+[node name="Pip1" type="MeshInstance3D" parent="Pips"]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.26, 0, 0)
+mesh = SubResource("Box_pip")
+material_override = SubResource("Mat_pip")
+
+[node name="Pip2" type="MeshInstance3D" parent="Pips"]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("Box_pip")
+material_override = SubResource("Mat_pip")
+
+[node name="Pip3" type="MeshInstance3D" parent="Pips"]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.26, 0, 0)
+mesh = SubResource("Box_pip")
+material_override = SubResource("Mat_pip")
+
+[node name="Selection" type="Node3D" parent="."]
+visible = false
+
+[node name="Left" type="MeshInstance3D" parent="Selection"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.78, -1.45, 0)
+mesh = SubResource("Box_select_x")
+material_override = SubResource("Mat_select")
+
+[node name="Right" type="MeshInstance3D" parent="Selection"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.78, -1.45, 0)
+mesh = SubResource("Box_select_x")
+material_override = SubResource("Mat_select")
+
+[node name="Back" type="MeshInstance3D" parent="Selection"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.45, -0.78)
+mesh = SubResource("Box_select_z")
+material_override = SubResource("Mat_select")
+
+[node name="Front" type="MeshInstance3D" parent="Selection"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.45, 0.78)
+mesh = SubResource("Box_select_z")
+material_override = SubResource("Mat_select")
 
 [node name="Range" type="Area3D" parent="." unique_id=1203994817]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
@@ -23,14 +233,58 @@ collision_layer = 0
 collision_mask = 2
 monitorable = false
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Range" unique_id=1716402553]
-shape = SubResource("SphereShape3D_range")
+[node name="sentry_1" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_7_0")
+disabled = true
+
+[node name="sentry_2" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_7_7")
+disabled = true
+
+[node name="sentry_3" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_8_4")
+disabled = true
+
+[node name="cannon_1" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_7_5")
+disabled = true
+
+[node name="cannon_2" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_8_2")
+disabled = true
+
+[node name="cannon_3" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_8_9")
+disabled = true
+
+[node name="frost_1" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_7_0")
+disabled = true
+
+[node name="frost_2" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_7_7")
+disabled = true
+
+[node name="frost_3" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_8_4")
+disabled = true
+
+[node name="sniper_1" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_11_0")
+disabled = true
+
+[node name="sniper_2" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_11_7")
+disabled = true
+
+[node name="sniper_3" type="CollisionShape3D" parent="Range"]
+shape = SubResource("Range_12_4")
+disabled = true
 
 [node name="Health" type="Node" parent="."]
 script = ExtResource("2_health")
 
-[node name="HealthBar" type="Node3D" parent="." node_paths=PackedStringArray("health")]
-script = ExtResource("3_bar")
+[node name="HealthBar" parent="." node_paths=PackedStringArray("health") instance=ExtResource("3_bar")]
 health = NodePath("../Health")
 size = Vector2(1.35, 0.12)
 fill_color = Color(0.6627451, 0.73333335, 0.627451, 1)

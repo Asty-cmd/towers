@@ -1,5 +1,4 @@
 extends Node3D
-## The original main scene remains the arena; the match model owns fair rules.
 const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
 const TowerScene = preload("res://scenes/tower/tower.tscn")
@@ -7,6 +6,9 @@ const Effects = preload("res://game/battle_effects.gd")
 const Hud = preload("res://scenes/ui/hud/duel_hud.gd")
 const HudState = preload("res://scenes/ui/hud/hud_state.gd")
 const DuelSounds = preload("res://scenes/audio/duel_sounds.gd")
+const PadOutlineScene = preload("res://level/pad_outline.tscn")
+
+@export var troop_scenes: Dictionary[String, PackedScene] = {}
 
 var match_model: RefCounted
 var playing := false
@@ -26,19 +28,16 @@ var profile := {"wins": 0, "losses": 0, "draws": 0, "elo": Rules.STARTING_ELO, "
 var save_path := "user://frontline_duel_profile.json"
 var result_saved := false
 var ui_timer := 0.0
-var preview: MeshInstance3D
-var range_ring: MeshInstance3D
-var grid: Node3D
 var effects: Node3D
-## Parent for tower projectiles in flight; cleared when a match restarts.
 var projectiles: Node3D
 var hud_state := HudState.new()
 @onready var hud: Hud = $CanvasLayer/HUD
 @onready var sounds: DuelSounds = $DuelSounds
 @onready var camera: Camera3D = $Camera3D
-## The level (level/board.gd on a GridMap). Swap the Board node in main.tscn
-## for another painted level and the rules, AI and troop paths follow it.
 @onready var board: GridMap = $Board
+@onready var grid: Node3D = $PlacementGrid
+@onready var preview: MeshInstance3D = $Preview
+@onready var range_ring: MeshInstance3D = $RangeRing
 
 func _ready() -> void:
 	_load_profile()
@@ -47,56 +46,15 @@ func _ready() -> void:
 	hud.bind(hud_state)
 	match_model = Match.new(board, difficulty)
 	match_model.troop_parent = self
+	match_model.troop_scenes = troop_scenes
 	_update_hud()
 	hud.show_menu(profile)
 
 func _setup_arena() -> void:
-	var environment := WorldEnvironment.new()
-	var settings := Environment.new()
-	settings.background_mode = Environment.BG_COLOR
-	settings.background_color = Color("494949")
-	settings.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	settings.ambient_light_color = Color.WHITE
-	settings.ambient_light_energy = 0.65
-	environment.environment = settings
-	add_child(environment)
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-65, -25, 0)
-	light.light_energy = 0.65
-	light.shadow_enabled = true
-	add_child(light)
-	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-	camera.fov = 50.0
-	camera.position = Vector3(0, 28, 16.2)
-	camera.look_at(Vector3.ZERO)
-	camera.v_offset = -1.5
-	# The ground, lane and build pads are painted tiles on the Board GridMap.
-	# Placement mode outlines the player's own pads, read from the board.
-	grid = Node3D.new()
-	add_child(grid)
 	for cell in board.pad_cells(0):
-		var center: Vector3 = board.cell_to_world(cell)
-		for edge in [Vector3(0, 0, -0.97), Vector3(0, 0, 0.97), Vector3(-0.97, 0, 0), Vector3(0.97, 0, 0)]:
-			var size := Vector3(1.94, 0.015, 0.035) if edge.x == 0 else Vector3(0.035, 0.015, 1.94)
-			_box(size, center + edge + Vector3.UP * 0.015, Color("6f7d8c"), grid)
-	grid.hide()
-	preview = MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(1, 3, 1)
-	preview.mesh = mesh
-	preview.material_override = _material(Color(0.18, 0.6, 0.2, 0.5))
-	add_child(preview)
-	preview.hide()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.985
-	ring.outer_radius = 1.0
-	ring.rings = 64
-	ring.ring_segments = 6
-	range_ring = MeshInstance3D.new()
-	range_ring.mesh = ring
-	range_ring.material_override = _material(Color(0.65, 0.75, 0.9, 0.35))
-	add_child(range_ring)
-	range_ring.hide()
+		var outline: Node3D = PadOutlineScene.instantiate()
+		outline.position = board.cell_to_world(cell)
+		grid.add_child(outline)
 	effects = Effects.new()
 	add_child(effects)
 	projectiles = Node3D.new()
@@ -120,6 +78,7 @@ func start_match(options: Dictionary = {}) -> void:
 	for shot in projectiles.get_children(): shot.queue_free()
 	match_model = Match.new(board, difficulty)
 	match_model.troop_parent = self
+	match_model.troop_scenes = troop_scenes
 	playing = true
 	paused = false
 	result_saved = false
@@ -166,9 +125,6 @@ func _consume_events() -> void:
 				_play_attack(str(event.get("source_type", "")), str(event.get("kind", "")))
 	match_model.events.clear()
 
-## Creates and removes tower scenes as the match adds and removes towers
-## (main is the factory for tower views). Towers then fight on their own;
-## troop nodes are created by the match and run themselves.
 func _sync_actors() -> void:
 	var alive_towers: Dictionary = {}
 	for tower in match_model.towers:
@@ -310,7 +266,6 @@ func _mouse_cell() -> Vector2i:
 	if hit == null: return Vector2i(999, 999)
 	return board.world_to_cell(hit)
 
-## HUD details for a tower record or a troop node.
 func _entity_info(entity: Variant, type: String) -> Dictionary:
 	if entity == null or (entity is Dictionary and entity.is_empty()): return {}
 	var info: Dictionary = entity.duplicate() if type == "tower" else entity.info()
@@ -340,7 +295,7 @@ func _find_inspected_target() -> Dictionary:
 func _actor_screen_rect(actor: Node3D) -> Rect2:
 	# Project the actual box, including its top. A ground-cell lookup misses
 	# tall silhouettes and cannot distinguish troops standing near a tower.
-	var body := actor.get_node("MeshInstance3D") as MeshInstance3D
+	var body: MeshInstance3D = actor.body
 	var bounds := body.get_aabb()
 	var rect := Rect2()
 	var first := true
@@ -367,7 +322,7 @@ func get_inspection_at(mouse: Vector2) -> Dictionary:
 				if not tower_nodes.has(entity.id) or entity.hp <= 0: continue
 				actor = tower_nodes[entity.id]
 			else:
-				if not is_instance_valid(entity) or not entity.is_on_lane() or entity.health.is_dead(): continue
+				if not entity.visible: continue
 				actor = entity
 			if not _actor_screen_rect(actor).has_point(mouse): continue
 			var depth := camera.global_position.distance_squared_to(actor.global_position)
@@ -411,7 +366,7 @@ func _update_preview() -> void:
 		preview.show()
 		preview.position = center + Vector3.UP * Match.TOWER_HEIGHT
 		var valid: bool = match_model.can_build(0, cell) and match_model.players[0].money >= Rules.TOWERS[tower_kind].cost
-		preview.material_override = _material(Color(0.18, 0.6, 0.2, 0.5) if valid else Color(0.7, 0.15, 0.15, 0.5))
+		preview.material_override.albedo_color = Color(0.18, 0.6, 0.2, 0.5) if valid else Color(0.7, 0.15, 0.15, 0.5)
 		range_ring.show()
 		range_ring.position = center + Vector3.UP * 0.07
 		range_ring.scale = Vector3.ONE * float(Rules.TOWERS[tower_kind].range)
@@ -496,12 +451,3 @@ func _material(color: Color) -> StandardMaterial3D:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
 
-func _box(size: Vector3, pos: Vector3, color: Color, parent: Node3D = self) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.position = pos
-	instance.material_override = _material(color)
-	parent.add_child(instance)
-	return instance

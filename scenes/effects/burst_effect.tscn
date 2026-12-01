@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[sub_resource type="SphereMesh" id="Sphere_burst"]
+radius = 0.22
+height = 0.44
+radial_segments = 8
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="Mat_burst"]
+resource_local_to_scene = true
+shading_mode = 0
+
+[node name="BurstEffect" type="MeshInstance3D"]
+mesh = SubResource("Sphere_burst")
+material_override = SubResource("Mat_burst")
