@@ -1,7 +1,6 @@
 [gd_resource type="MeshLibrary" format=3 uid="uid://7j8pmsn48yas"]
 
 [sub_resource type="StandardMaterial3D" id="Material_ground"]
-shading_mode = 0
 albedo_color = Color(0.286, 0.286, 0.286, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_tnc34"]
@@ -12,15 +11,13 @@ size = Vector3(2, 0.2, 2)
 size = Vector3(2, 0.2, 2)
 
 [sub_resource type="StandardMaterial3D" id="Material_lane"]
-shading_mode = 0
-albedo_color = Color(0.314, 0.314, 0.314, 1)
+albedo_color = Color(0.7131275, 0.5268329, 0.022000952, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_bm2c6"]
 material = SubResource("Material_lane")
 size = Vector3(2, 0.2, 2)
 
 [sub_resource type="StandardMaterial3D" id="Material_pad_blue"]
-shading_mode = 0
 albedo_color = Color(0.29, 0.31, 0.337, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_dwcpl"]
@@ -28,7 +25,6 @@ material = SubResource("Material_pad_blue")
 size = Vector3(2, 0.2, 2)
 
 [sub_resource type="StandardMaterial3D" id="Material_pad_red"]
-shading_mode = 0
 albedo_color = Color(0.337, 0.302, 0.298, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_3xqwu"]
