@@ -1,8 +1,8 @@
 class_name HealthBar3D
 extends Node3D
-## A billboard health bar that listens to a HealthComponent (observer). Place
-## it where the bar should float; it draws a dark backing quad and a fill quad
-## that shrinks toward the left as health drops. Hidden at full health unless
+## A billboard health bar that listens to a HealthComponent (observer).
+## Instance health_bar_3d.tscn where the bar should float: its Back quad is the
+## dark backing and its Fill quad shrinks toward the left as health drops. Hidden at full health unless
 ## always_show is set (towers set it while selected).
 
 ## The HealthComponent to show. Untyped so headless runs without the editor
@@ -41,7 +41,11 @@ func _on_health_changed(_health: float, _max_health: float) -> void:
 	_refresh()
 
 func _refresh() -> void:
-	if _fill == null: _build()
+	if _fill == null:
+		_back = get_node_or_null("Back")
+		_fill = get_node_or_null("Fill")
+		if _fill == null: return # children not created yet; _ready refreshes
+		_fill_mesh = _fill.mesh
 	# Size and colours are reapplied every time: when a scene loads, `health`
 	# may be assigned (and refresh) before these exports are.
 	_back.mesh.size = size
@@ -51,29 +55,3 @@ func _refresh() -> void:
 	_fill.position.x = -(size.x - _fill_mesh.size.x) * 0.5
 	_fill.material_override.albedo_color = low_color if ratio <= low_threshold else fill_color
 	visible = always_show or ratio < 1.0
-
-## Creates the two quads on first use, so the bar also works when it is
-## configured from code before entering the tree.
-func _build() -> void:
-	_back = _quad(size, back_color, 0)
-	_fill_mesh = QuadMesh.new()
-	_fill_mesh.size = size
-	_fill = _quad(size, fill_color, 1)
-	_fill.mesh = _fill_mesh
-	_fill.position = Vector3(0, 0.005, 0.025)
-
-func _quad(dimensions: Vector2, color: Color, priority: int) -> MeshInstance3D:
-	var mesh := QuadMesh.new()
-	mesh.size = dimensions
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.no_depth_test = true
-	material.render_priority = priority
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = material
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(instance)
-	return instance

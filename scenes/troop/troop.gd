@@ -45,20 +45,18 @@ var lane: RefCounted
 var _step := 1.0
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
-var _details: Node3D
 
-@onready var body: MeshInstance3D = $MeshInstance3D
+## This kind's body mesh in Model (set by setup).
+var body: MeshInstance3D
+
+@onready var models: Node3D = $Model
 @onready var hitbox: Area3D = $Hitbox
-@onready var hitbox_shape: CollisionShape3D = $Hitbox/CollisionShape3D
 @onready var health: Node = $Health
 @onready var health_bar: Node3D = $HealthBar
 
 func _ready() -> void:
 	collision_layer = 0
 	collision_mask = 0
-	body.material_override = _material(Color("292929"))
-	_details = Node3D.new()
-	add_child(_details)
 
 ## Called by the match right after adding the troop to the scene.
 ## `multiplier` is the side's Army research bonus.
@@ -74,7 +72,7 @@ func setup(troop_lane: RefCounted, troop_id: int, troop_side: int, troop_kind: S
 	reach = maxi(1, int(stats.range / lane.cell_length))
 	health.reset(stats.hp * multiplier, stats.hp * multiplier)
 	Teams.join(self, Teams.TROOPS, side)
-	_rebuild_details()
+	_show_model()
 	position = lane.points[lane.base_index(side)]
 	_set_on_lane(false)
 	_enter_lane()
@@ -154,45 +152,16 @@ func _set_on_lane(value: bool) -> void:
 	visible = value
 	hitbox.set_deferred("monitorable", value)
 
-func _rebuild_details() -> void:
-	for child in _details.get_children():
-		_details.remove_child(child)
-		child.queue_free()
-	var dimensions := Vector3.ONE
-	match kind:
-		"runner": dimensions = Vector3(0.7, 0.8, 0.7)
-		"hulk": dimensions = Vector3(1.45, 1.6, 1.45)
-		"sapper": dimensions = Vector3(0.9, 1.1, 1.0)
-		"ranger": dimensions = Vector3(0.8, 1.1, 0.8)
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
-	body.mesh = mesh
-	body.position.y = (dimensions.y - 1.0) * 0.5
-	hitbox_shape.shape.size = dimensions
-	hitbox_shape.position = body.position
-	var team := Color("809ab5") if side == 0 else Color("b3827c")
-	_box(_details, Vector3(dimensions.x + 0.025, 0.15, dimensions.z + 0.025), Vector3(0, dimensions.y - 0.68, 0), team)
-	var direction := 1.0 if side == 0 else -1.0
-	match kind:
-		"hulk":
-			_box(_details, Vector3(0.18, 0.8, 1.0), Vector3(direction * 0.77, 0.25, 0), Color("3c3c3c"))
-		"sapper":
-			_box(_details, Vector3(0.28, 0.55, 0.8), Vector3(-direction * 0.58, 0.12, 0), Color("77736a"))
-		"ranger":
-			_box(_details, Vector3(0.75, 0.12, 0.15), Vector3(direction * 0.55, 0.15, 0), Color("373737"))
-	health_bar.position = Vector3(0, dimensions.y + 0.08, 0)
-
-func _material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 1.0
-	return material
-
-func _box(parent: Node3D, dimensions: Vector3, offset: Vector3, color: Color) -> void:
-	var instance := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
-	instance.mesh = mesh
-	instance.position = offset
-	instance.material_override = _material(color)
-	parent.add_child(instance)
+## Shows this kind's model from troop.tscn, faces it toward the enemy, tints
+## its band with the team colour and switches on its hitbox shape.
+func _show_model() -> void:
+	for child in models.get_children(): child.visible = child.name == kind
+	var shown: Node3D = models.get_node(kind)
+	body = shown.get_node("Body")
+	models.rotation.y = 0.0 if side == 0 else PI
+	var band: MeshInstance3D = shown.get_node("Band")
+	band.material_override.albedo_color = Color("809ab5") if side == 0 else Color("b3827c")
+	# Each kind has its own hitbox shape in troop.tscn; only this kind's is on.
+	for shape in hitbox.get_children():
+		shape.set_deferred("disabled", shape.name != kind)
+	health_bar.position = Vector3(0, body.mesh.size.y + 0.08, 0)

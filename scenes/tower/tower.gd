@@ -36,12 +36,14 @@ var _side := -1
 var _level := 0
 var _selected := false
 var _last_data: Dictionary = {}
-var _details: Node3D
-var _selection: Node3D
 
-@onready var body: MeshInstance3D = $MeshInstance3D
+## This kind's body mesh in Model (set when the kind is shown).
+var body: MeshInstance3D
+
+@onready var models: Node3D = $Model
+@onready var pips: Node3D = $Pips
+@onready var selection: Node3D = $Selection
 @onready var range_area: Area3D = $Range
-@onready var range_shape: CollisionShape3D = $Range/CollisionShape3D
 @onready var health: Node = $Health
 @onready var health_bar: Node3D = $HealthBar
 
@@ -55,17 +57,6 @@ func setup(model: RefCounted, data: Dictionary, shots_parent: Node) -> void:
 func _ready() -> void:
 	range_area.area_entered.connect(_on_range_entered)
 	range_area.area_exited.connect(_on_range_exited)
-	body.material_override = _material(Color("252525"))
-	_details = Node3D.new()
-	add_child(_details)
-	_selection = Node3D.new()
-	add_child(_selection)
-	var accent := Color("7996b0")
-	for x in [-0.78, 0.78]:
-		_box(_selection, Vector3(0.075, 0.035, 1.6), Vector3(x, -1.45, 0), accent, true)
-	for z in [-0.78, 0.78]:
-		_box(_selection, Vector3(1.6, 0.035, 0.075), Vector3(0, -1.45, z), accent, true)
-	_selection.hide()
 
 func _process(_delta: float) -> void:
 	if match_model == null: return
@@ -123,9 +114,12 @@ func sync(data: Dictionary) -> void:
 		_level = level
 		Teams.join(self, Teams.TOWERS, side)
 		var stats: Dictionary = Rules.tower_stats(kind, level)
-		range_shape.shape.radius = stats.range
+		# Each kind and level has its own range sphere in tower.tscn (radius =
+		# that kind's range in duel_rules.gd + 0.7 per level); only this one is on.
+		for shape in range_area.get_children():
+			shape.set_deferred("disabled", shape.name != "%s_%d" % [kind, level])
 		modifiers = ModifierFactory.for_tower(stats)
-		_rebuild_details()
+		_show_model()
 		health.reset(data.get("hp", 1.0), maxf(1.0, data.get("max_hp", 1.0)))
 	var hp: float = data.get("hp", 1.0)
 	health.set_health(hp, maxf(1.0, data.get("max_hp", hp)))
@@ -133,53 +127,22 @@ func sync(data: Dictionary) -> void:
 
 func set_selected(value: bool) -> void:
 	_selected = value
-	if is_instance_valid(_selection):
-		_selection.visible = value
+	if is_instance_valid(selection):
+		selection.visible = value
 	if not _last_data.is_empty():
 		sync(_last_data)
 
-func _rebuild_details() -> void:
-	for child in _details.get_children():
-		_details.remove_child(child)
-		child.queue_free()
-	var team := Color("748da7") if _side == 0 else Color("a77772")
-	var dimensions := Vector3(1, 3, 1)
-	match _kind:
-		"cannon": dimensions = Vector3(1.3, 2.65, 1.3)
-		"frost": dimensions = Vector3(0.82, 3.3, 0.82)
-		"sniper": dimensions = Vector3(0.8, 3.6, 0.8)
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
-	body.mesh = mesh
-	body.position.y = (dimensions.y - 3.0) * 0.5
-	_box(_details, Vector3(dimensions.x + 0.025, 0.18, dimensions.z + 0.025), Vector3(0, 0.75, 0), team)
-	for rank in range(_level):
-		_box(_details, Vector3(0.16, 0.08, 0.035), Vector3(-0.26 + rank * 0.26, -0.9, dimensions.z * 0.5 + 0.02), Color("b1b1ac"))
-	var direction := 1.0 if _side == 0 else -1.0
-	match _kind:
-		"cannon":
-			_box(_details, Vector3(0.8, 0.4, 0.4), Vector3(direction * 0.7, 0.75, 0), Color("303030"))
-		"frost":
-			_box(_details, Vector3(1.05, 0.14, 1.05), Vector3(0, 1.2, 0), Color("818d96"))
-			_box(_details, Vector3(0.45, 0.24, 0.45), Vector3(0, 1.9, 0), Color("5d6d76"))
-		"sniper":
-			_box(_details, Vector3(1.3, 0.18, 0.2), Vector3(direction * 0.7, 1.65, 0), Color("303030"))
+## Shows this kind's model from tower.tscn, faces it toward the enemy, tints
+## its band with the team colour and shows one pip per level.
+func _show_model() -> void:
+	for child in models.get_children(): child.visible = child.name == _kind
+	var shown: Node3D = models.get_node(_kind)
+	body = shown.get_node("Body")
+	models.rotation.y = 0.0 if _side == 0 else PI
+	var band: MeshInstance3D = shown.get_node("Band")
+	band.material_override.albedo_color = Color("748da7") if _side == 0 else Color("a77772")
+	var dimensions: Vector3 = body.mesh.size
+	pips.position.z = dimensions.z * 0.5 + 0.02
+	for rank in pips.get_child_count():
+		pips.get_child(rank).visible = rank < _level
 	health_bar.position = Vector3(0, dimensions.y - 1.0, 0)
-
-func _material(color: Color, unshaded: bool = false) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 1.0
-	if unshaded:
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return material
-
-func _box(parent: Node3D, dimensions: Vector3, offset: Vector3, color: Color, unshaded: bool = false) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = dimensions
-	instance.mesh = mesh
-	instance.position = offset
-	instance.material_override = _material(color, unshaded)
-	parent.add_child(instance)
-	return instance

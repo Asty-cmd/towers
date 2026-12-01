@@ -101,13 +101,11 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 
 
 func _style() -> void:
-	var mesh := SphereMesh.new()
+	# The mesh and material come from projectile.tscn (Local To Scene, so
+	# each shot has its own copies to size and colour).
+	var mesh: SphereMesh = _mesh.mesh
 	mesh.radius = stats.size
 	mesh.height = stats.size * 2.0
-	_mesh.mesh = mesh
-	var material := StandardMaterial3D.new()
+	var material: StandardMaterial3D = _mesh.material_override
 	material.albedo_color = stats.color
-	material.emission_enabled = true
 	material.emission = stats.color
-	material.emission_energy_multiplier = 0.6
-	_mesh.material_override = material

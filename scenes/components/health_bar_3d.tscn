@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/components/health_bar_3d.gd" id="1_bar"]
+
+[sub_resource type="QuadMesh" id="Quad_back"]
+resource_local_to_scene = true
+size = Vector2(1, 0.1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_back"]
+resource_local_to_scene = true
+shading_mode = 0
+albedo_color = Color(0.145098, 0.145098, 0.145098, 1)
+billboard_mode = 1
+no_depth_test = true
+
+[sub_resource type="QuadMesh" id="Quad_fill"]
+resource_local_to_scene = true
+size = Vector2(1, 0.1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_fill"]
+resource_local_to_scene = true
+render_priority = 1
+shading_mode = 0
+albedo_color = Color(0.619608, 0.690196, 0.576471, 1)
+billboard_mode = 1
+no_depth_test = true
+
+[node name="HealthBar" type="Node3D"]
+script = ExtResource("1_bar")
+
+[node name="Back" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = SubResource("Quad_back")
+material_override = SubResource("Mat_back")
+
+[node name="Fill" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0.025)
+cast_shadow = 0
+mesh = SubResource("Quad_fill")
+material_override = SubResource("Mat_fill")

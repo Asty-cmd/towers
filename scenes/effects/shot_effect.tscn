@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[sub_resource type="SphereMesh" id="Sphere_ball"]
+radius = 0.11
+height = 0.22
+radial_segments = 8
+rings = 4
+
+[sub_resource type="StandardMaterial3D" id="Mat_ball"]
+resource_local_to_scene = true
+shading_mode = 0
+
+[sub_resource type="BoxMesh" id="Box_trail"]
+size = Vector3(0.045, 0.045, 0.35)
+
+[sub_resource type="StandardMaterial3D" id="Mat_trail"]
+resource_local_to_scene = true
+shading_mode = 0
+
+[node name="ShotEffect" type="Node3D"]
+
+[node name="Ball" type="MeshInstance3D" parent="."]
+mesh = SubResource("Sphere_ball")
+material_override = SubResource("Mat_ball")
+
+[node name="Trail" type="MeshInstance3D" parent="."]
+mesh = SubResource("Box_trail")
+material_override = SubResource("Mat_trail")

@@ -4,7 +4,7 @@ const Rules = preload("res://game/duel_rules.gd")
 const ProjectileStats = preload("res://scenes/projectile/projectile_stats.gd")
 const BoardScene = preload("res://levels/duel_01.tscn")
 const HealthComponent = preload("res://scenes/components/health_component.gd")
-const HealthBar = preload("res://scenes/components/health_bar_3d.gd")
+const HealthBarScene = preload("res://scenes/components/health_bar_3d.tscn")
 ## The painted level every model test plays on (injected into each Match).
 var board: Node
 var checks := 0
@@ -770,7 +770,7 @@ func _health_component_tests() -> void:
 	health.set_health(20.0, 40.0)
 	check(log == [["changed", 20.0, 40.0]] and health.ratio() == 0.5, "a new maximum alone is neither damage nor healing")
 
-	var bar := HealthBar.new()
+	var bar = HealthBarScene.instantiate()
 	bar.health = health
 	bar.low_threshold = 0.35
 	root.add_child(health)
