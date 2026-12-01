@@ -22,6 +22,9 @@ var winner := -1
 var prep_remaining := 25.0
 var elapsed := 0.0
 var ai_status := "Waiting"
+## How fast tower and projectile nodes run their own clocks: the game speed,
+## or 0 while paused, in a menu or after the match. Set by main every frame.
+var time_scale := 1.0
 var ai_enabled := true
 var last_error := ""
 var difficulty := 0
@@ -78,6 +81,40 @@ func get_tower(id: int) -> Dictionary:
 	for tower in towers:
 		if tower.id == id: return tower
 	return {}
+
+func get_troop(id: int) -> Dictionary:
+	for troop in troops:
+		if troop.id == id: return troop
+	return {}
+
+## True while tower and projectile nodes should be running.
+func combat_active() -> bool:
+	return phase == "battle" and time_scale > 0.0
+
+## A tower's projectile touched troop `troop_id`. The projectile says what it
+## carries (`hit` from Projectile.payload(): side, tower_id, damage, and
+## optional splash / slow / slow_time set by its modifiers); the match applies
+## it and keeps score. Returns false when the hit no longer counts (the troop
+## is gone or the battle is not running) so the projectile can fly on.
+func apply_hit(troop_id: int, hit: Dictionary) -> bool:
+	var target := get_troop(troop_id)
+	if target.is_empty() or target.hp <= 0 or phase != "battle": return false
+	var side: int = hit.side
+	var damage: float = hit.damage
+	var tower := get_tower(int(hit.get("tower_id", -1))) # may be sold or destroyed mid-flight
+	if float(hit.get("slow", 0.0)) > 0.0:
+		target.slow = float(hit.get("slow_time", 2.0))
+		target.slow_factor = 1.0 - float(hit.slow)
+	var victims: Array = [target]
+	var splash := float(hit.get("splash", 0.0))
+	if splash > 0.0:
+		var impact: Vector3 = target.position
+		_event({"type": "explosion", "from": tower.get("position", impact), "to": impact, "side": side})
+		victims = troops.filter(func(troop: Dictionary) -> bool: return troop.side != side and _distance(troop.position, impact) <= splash)
+	for troop in victims:
+		if not tower.is_empty(): tower.damage_done += minf(troop.hp, damage)
+		if _damage_troop(troop, damage, side) and not tower.is_empty(): tower.kills += 1
+	return true
 
 func troop_counts(side: int) -> int:
 	var count := 0
