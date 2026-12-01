@@ -24,8 +24,7 @@ var inspected: Dictionary = {}
 var inspected_target := -1
 var inspected_type := ""
 var profile := {"wins": 0, "losses": 0, "draws": 0, "elo": Rules.STARTING_ELO, "matches": 0}
-var database_path: String = ProfileRepository.DEFAULT_DATABASE_PATH
-var profile_repository
+var profile_repository = ProfileRepository.new() 
 var result_saved := false
 var ui_timer := 0.0
 var effects: Node3D
@@ -40,7 +39,6 @@ var hud_state := HudState.new()
 @onready var range_ring: MeshInstance3D = $RangeRing
 
 func _ready() -> void:
-	profile_repository = ProfileRepository.new(database_path)
 	if not profile_repository.open():
 		hud.notify_message("Could not open player database. Check the error log.", Color("efb3a9"))
 		return

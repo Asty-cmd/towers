@@ -1,4 +1,5 @@
 extends SceneTree
+const Repository = preload("res://game/duel_sql.gd")
 const TEST_DATABASE_PATH := "user://duel_scene_test.sqlite"
 var failures := 0
 var checks := 0
@@ -28,7 +29,7 @@ func tap(game: Node, key: Key) -> void:
 func run_checks() -> void:
 	_remove_test_database()
 	var game = load("res://scenes/troop/main.tscn").instantiate()
-	game.database_path = TEST_DATABASE_PATH
+	game.profile_repository = Repository.new(TEST_DATABASE_PATH)
 	check(game.profile.elo == 200, "New profiles start at200 ELO")
 	root.add_child(game)
 	await process_frame
