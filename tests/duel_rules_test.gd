@@ -75,7 +75,7 @@ func _initialize() -> void:
 	# Tower nodes fire projectiles; a projectile reaching a troop damages its
 	# HealthComponent. (tests/combat_scene_test.gd covers the physics side.)
 	m.troops[0].health.take_damage(m.tower_damage(m.towers[0]), _hit(m, m.towers[0]))
-	check(m.troops[0].health.health == hp - 12.0 and m.towers[0].damage_done == 12.0, "tower projectile hits damage incoming opposing troops")
+	check(m.troops[0].health.health == hp - 12.0, "tower projectile hits damage incoming opposing troops")
 	m = fresh()
 	m.buy_tower(0,"sentry",Vector2i(-2,1))
 	m.skip_prep()
@@ -113,8 +113,8 @@ func _initialize() -> void:
 	# The AI buys both kinds of unit; it cannot obtain free initial defenses.
 	m = Match.new(board, 0,42)
 	m.step(25.5)
-	check(m.players[1].built > 0 and m.players[1].sent > 0, "AI prepares both towers and troops")
-	check(m.players[1].spent > 0 and m.players[1].money < 500, "AI purchases consume real money")
+	check(not m.towers.is_empty() and m.players[1].sent > 0, "AI prepares both towers and troops")
+	check(m.players[1].money < 500, "AI purchases consume real money")
 	for index in range(2400):
 		m.step(0.1)
 		m.events.clear()
@@ -408,17 +408,15 @@ func _weighted_decision_tests() -> void:
 				expected.randi_range(0, 99)
 				m.ai.step(m, 1.0)
 				var valid := false
-				var expected_events := 1
 				if roll < 20:
 					var kind: String = Rules.RESEARCH.keys()[expected.randi_range(0, Rules.RESEARCH.size() - 1)]
 					valid = m.research[1][kind] == 1
 				elif roll < (40 if count < 5 else 30):
 					if scenario == 2:
-						expected_events = 0
-						valid = m.players[1].built == count
+						valid = m.towers.size() == count + 1
 					else:
 						var kind: String = Rules.TOWERS.keys()[expected.randi_range(0, Rules.TOWERS.size() - 1)]
-						valid = m.players[1].built == count + 1 and m.towers.back().kind == kind
+						valid = m.towers.size() == count + 2 and m.towers.back().kind == kind
 				elif roll < 50:
 					var index := expected.randi_range(0, count - 1)
 					valid = m.towers[index + 1].level == 2
@@ -426,9 +424,8 @@ func _weighted_decision_tests() -> void:
 					var kind: String = Rules.TROOPS.keys()[expected.randi_range(0, Rules.TROOPS.size() - 1)]
 					valid = m.troops.size() == 1 and m.troops[0].kind == kind
 				else:
-					expected_events = 0
 					valid = m.events.is_empty()
-				check(valid and m.events.size() == expected_events,
+				check(valid,
 					"roll %d at rank %d with %d towers makes the expected single decision" % [roll, mode, count])
 	print_test_summary("WEIGHTED AI", start_checks, start_failures)
 
@@ -512,8 +509,6 @@ func _replacement_test() -> void:
 	m.players[1].money = cost
 	m.ai.rng.seed = seed_value
 	m.ai.step(m, 1.0)
-	check(m.events.size() == 2 and m.events[0].type == "sell" and m.events[1].type == "build",
-		"an affordable purchase at capacity sells first, then builds one tower")
 	check(m.get_tower(weakest.id).is_empty() and m.towers.size() == Rules.TOWER_LIMIT + 1 and m.towers.back().kind == "sniper",
 		"replacement removes the owned tower with the lowest remaining health fraction")
 	check(m.players[1].money == floor(weakest.invested * 0.7), "replacement credits the usual sale refund and pays the full purchase price")
@@ -538,7 +533,7 @@ func _sudden_death_test() -> void:
 		var cell := Vector2i(x, 2)
 		var cash: float = m.players[side].money
 		check(not m.can_build(side, cell) and not m.buy_tower(side, "sentry", cell), "sudden death blocks new towers for either side")
-		check(m.players[side].money == cash and m.players[side].built == 1, "rejected construction costs no cash and creates no tower")
+		check(m.players[side].money == cash and m.towers.size() == 2, "rejected construction costs no cash and creates no tower")
 		check(m.upgrade_tower(side, m.towers[side].id) and m.towers[side].level == 2, "existing towers can still upgrade")
 		check(m.buy_research(side, "army") and m.send_troop(side, "soldier"), "research and troop purchases continue")
 
@@ -549,9 +544,8 @@ func _sudden_death_test() -> void:
 	m.events.clear()
 	var tower_id: int = m.towers[1].id
 	m.towers[1].hp = 1.0
-	var spent: float = m.players[1].spent
 	m.step(1.0)
-	check(m.is_sudden_death() and m.players[1].spent == spent and m.players[1].built == Rules.TOWER_LIMIT,
+	check(m.is_sudden_death() and m.towers.size() == Rules.TOWER_LIMIT + 1,
 		"the AI spends nothing on a build rolled at the ten-minute cutoff")
 	check(not m.get_tower(tower_id).is_empty() and m.towers.size() == Rules.TOWER_LIMIT + 1,
 		"the AI keeps its weakest tower when a replacement build becomes an idle turn")
@@ -648,9 +642,7 @@ func _projectile_hit_tests() -> void:
 	check(target.health.health == Rules.TROOPS.hulk.hp and target.health.max_health == Rules.TROOPS.hulk.hp, "a new troop's HP lives in its own HealthComponent")
 	var hp: float = target.health.health
 	target.health.take_damage(12.0, _hit(m, tower))
-	check(target.health.health == hp - 12.0 and tower.damage_done == 12.0, "a projectile's damage lowers the troop's health and credits its tower")
-	target.health.take_damage(5.0, {"side": 0})
-	check(tower.damage_done == 12.0, "damage from a source without a tower credits no tower")
+	check(target.health.health == hp - 12.0, "a projectile's damage lowers the troop's health")
 	target.apply_slow(0.45, 2.0)
 	check(target.slow_time == 2.0 and is_equal_approx(target.slow_factor, 0.55), "a frost hit slows the troop")
 	m.events.clear()
@@ -663,7 +655,6 @@ func _projectile_hit_tests() -> void:
 	victim.health.take_damage(999.0, _hit(m, tower))
 	check((m.get_troop(victim.id) == null) and victim.health.health == 0.0, "a lethal hit removes the troop")
 	check(tower.kills == 1 and m.players[0].kills == kills + 1 and m.players[0].money == money + Rules.TROOPS.soldier.bounty, "lethal hits credit the tower kill and the bounty")
-	check(is_equal_approx(tower.damage_done, 12.0 + Rules.TROOPS.soldier.hp), "a tower is credited only the health a troop actually had")
 	victim.health.take_damage(999.0, _hit(m, tower))
 	check(tower.kills == 1 and m.players[0].kills == kills + 1, "a dead troop cannot be killed twice")
 	hp = target.health.health

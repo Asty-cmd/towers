@@ -5,7 +5,6 @@ const Rules = preload("res://game/duel_rules.gd")
 var rng := RandomNumberGenerator.new()
 var timer := 0.0
 var difficulty := 0
-var status := "Waiting"
 
 func _init(mode: int = 0, seed_value: int = randi()) -> void:
 	difficulty = clampi(mode, 0, Rules.DIFFICULTIES.size() - 1)
@@ -26,28 +25,16 @@ func _decide(m: RefCounted) -> void:
 		if tower.side == 1:
 			own_towers.append(tower)
 
-	status = "Waiting"
 	var roll := rng.randi_range(0, 99)
 	var build_cutoff := 30 if own_towers.size() >= 5 else 40
 	if roll < 20:
-		var kind: String = _pick(Rules.RESEARCH.keys())
-		if m.buy_research(1, kind):
-			status = "Researched %s" % Rules.RESEARCH[kind].name
+		m.buy_research(1, _pick(Rules.RESEARCH.keys()))
 	elif roll < build_cutoff:
-		if m.is_sudden_death():
-			return
-		var kind: String = _pick(Rules.TOWERS.keys())
-		if _build(m, own_towers, kind):
-			status = "Built %s" % Rules.TOWERS[kind].name
+		if not m.is_sudden_death(): _build(m, own_towers, _pick(Rules.TOWERS.keys()))
 	elif roll < 50:
-		if not own_towers.is_empty():
-			var tower: Dictionary = _pick(own_towers)
-			if m.upgrade_tower(1, tower.id):
-				status = "Upgraded %s" % Rules.TOWERS[tower.kind].name
+		if not own_towers.is_empty(): m.upgrade_tower(1, _pick(own_towers).id)
 	elif roll < 80:
-		var kind: String = _pick(Rules.TROOPS.keys())
-		if m.send_troop(1, kind):
-			status = "Sent %s" % Rules.TROOPS[kind].name
+		m.send_troop(1, _pick(Rules.TROOPS.keys()))
 
 func _pick(choices: Array) -> Variant:
 	return choices[rng.randi_range(0, choices.size() - 1)]

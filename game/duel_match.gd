@@ -34,12 +34,10 @@ var phase := "prep"
 var winner := -1
 var prep_remaining := 25.0
 var elapsed := 0.0
-var ai_status := "Waiting"
 ## How fast tower and projectile nodes run their own clocks: the game speed,
 ## or 0 while paused, in a menu or after the match. Set by main every frame.
 var time_scale := 1.0
 var ai_enabled := true
-var last_error := ""
 var difficulty := 0
 var ai: RefCounted
 var _id := 0
@@ -53,7 +51,7 @@ func _init(level: Node, mode: int = 0, seed_value: int = randi()) -> void:
 	lane = Lane.new(level, TROOP_HEIGHT)
 	difficulty = clampi(mode, 0, Rules.DIFFICULTIES.size() - 1)
 	for side in range(2):
-		players.append({"money": 500.0, "health": 500.0, "max_health": 500.0, "income": 8.0, "kills": 0, "sent": 0, "damage": 0.0, "spent": 0.0, "built": 0})
+		players.append({"money": 500.0, "health": 500.0, "max_health": 500.0, "income": 8.0, "kills": 0, "sent": 0})
 	players[1].income *= Rules.AI_INCOME_MULTIPLIERS[difficulty]
 	ai = Brain.new(difficulty, seed_value)
 
@@ -70,27 +68,25 @@ func can_build(side: int, cell: Vector2i) -> bool:
 	return total < Rules.TOWER_LIMIT
 
 func buy_tower(side: int, kind: String, cell: Vector2i) -> bool:
-	if is_sudden_death(): return _fail("Tower building is closed during sudden death.")
-	if not Rules.TOWERS.has(kind) or not can_build(side, cell): return _fail("Build on an empty tile in your own territory. Keep the route clear.")
+	if is_sudden_death(): return false
+	if not Rules.TOWERS.has(kind) or not can_build(side, cell): return false
 	var stats: Dictionary = Rules.tower_stats(kind)
 	if not _pay(side, stats.cost): return false
 	_id += 1
 	var hp: float = stats.hp * (1.0 + research[side].fortify * 0.2)
 	var position: Vector3 = board.cell_to_world(cell) + Vector3.UP * TOWER_HEIGHT
-	var tower := {"id": _id, "side": side, "kind": kind, "cell": cell, "position": position, "hp": hp, "max_hp": hp, "level": 1, "kills": 0, "damage_done": 0.0, "invested": int(stats.cost)}
+	var tower := {"id": _id, "side": side, "kind": kind, "cell": cell, "position": position, "hp": hp, "max_hp": hp, "level": 1, "kills": 0, "invested": int(stats.cost)}
 	tower.node = TowerScene.instantiate()
 	world.add_child(tower.node)
 	tower.node.setup(self, tower, projectile_parent)
 	tower.node.health.died.connect(_on_tower_died.bind(tower))
 	tower.node.fired.connect(_on_tower_fired)
 	towers.append(tower)
-	players[side].built += 1
-	_event({"type": "build", "to": position, "side": side})
 	return true
 
 func send_troop(side: int, kind: String, count: int = 1) -> bool:
-	if side not in [0, 1] or phase == "ended" or not Rules.TROOPS.has(kind) or count != 1: return _fail("Order one troop at a time.")
-	if troop_counts(side) >= 60: return _fail("Troop capacity reached. Let your troops advance.")
+	if side not in [0, 1] or phase == "ended" or not Rules.TROOPS.has(kind) or count != 1: return false
+	if troop_counts(side) >= 60: return false
 	if not _pay(side, int(Rules.TROOPS[kind].cost)): return false
 	_spawn(side, kind)
 	players[side].sent += 1
@@ -137,27 +133,25 @@ func troop_counts(side: int) -> int:
 
 func upgrade_tower(side: int, id: int) -> bool:
 	var tower := get_tower(id)
-	if phase == "ended" or tower.is_empty() or tower.side != side or tower.level >= Rules.MAX_LEVEL: return _fail("Select one of your towers below level 3.")
+	if phase == "ended" or tower.is_empty() or tower.side != side or tower.level >= Rules.MAX_LEVEL: return false
 	var cost: int = Rules.upgrade_cost(tower.kind, tower.level)
 	if not _pay(side, cost): return false
 	tower.level += 1
 	tower.invested += cost
 	tower.node.refresh()
 	_refit(tower)
-	_event({"type": "upgrade", "to": tower.position, "side": side})
 	return true
 
 func sell_tower(side: int, id: int) -> bool:
 	var tower := get_tower(id)
-	if phase == "ended" or tower.is_empty() or tower.side != side: return _fail("Select one of your own towers.")
+	if phase == "ended" or tower.is_empty() or tower.side != side: return false
 	players[side].money += Rules.sell_value(tower.invested)
 	towers.erase(tower)
 	tower.node.queue_free()
-	_event({"type": "sell", "to": tower.position, "side": side})
 	return true
 
 func buy_research(side: int, kind: String) -> bool:
-	if side not in [0,1] or phase == "ended" or not Rules.RESEARCH.has(kind) or research[side][kind] >= Rules.MAX_LEVEL: return _fail("Research is already at its maximum level.")
+	if side not in [0,1] or phase == "ended" or not Rules.RESEARCH.has(kind) or research[side][kind] >= Rules.MAX_LEVEL: return false
 	var cost: int = Rules.research_cost(kind, research[side][kind])
 	if not _pay(side, cost): return false
 	research[side][kind] += 1
@@ -194,7 +188,6 @@ func _tick(dt: float) -> void:
 			players[side].money = minf(9999.0, players[side].money + players[side].income * dt)
 	if ai_enabled:
 		ai.step(self, dt)
-		ai_status = ai.status
 	if phase == "prep":
 		prep_remaining -= dt
 		if prep_remaining <= 0: skip_prep()
@@ -215,13 +208,11 @@ func _spawn(side: int, kind: String) -> bool:
 	var troop: Node3D = troop_scenes[kind].instantiate()
 	world.add_child(troop)
 	troop.setup(lane, _id, side, kind, Rules.army_multiplier(research[side].army))
-	troop.health.damaged.connect(_on_troop_damaged)
 	troop.health.died.connect(_on_troop_died.bind(troop))
 	troop.attacked.connect(_on_troop_attacked)
 	troop.attacked_base.connect(_on_troop_attacked_base)
 	troop.find_tower = _enemy_tower_near
 	troops.append(troop)
-	_event({"type": "spawn", "to": troop.position, "side": side})
 	return true
 
 func _on_troop_attacked(troop: Node3D, at: Vector3) -> void:
@@ -230,7 +221,6 @@ func _on_troop_attacked(troop: Node3D, at: Vector3) -> void:
 func _on_troop_attacked_base(troop: Node3D, amount: float) -> void:
 	var enemy: int = 1 - troop.side
 	players[enemy].health = maxf(0.0, players[enemy].health - amount)
-	players[troop.side].damage += amount
 	_event({"type": "shot", "from": troop.position, "to": board.base_position(enemy) + Vector3.UP * 2.0, "side": troop.side, "kind": troop.kind, "source_type": "troop"})
 
 func _update_bases(dt: float) -> void:
@@ -281,11 +271,6 @@ func _enemy_tower_near(side: int, at: Vector3, reach: float) -> Node3D:
 func tower_damage(tower: Dictionary) -> float:
 	return Rules.tower_stats(tower.kind, tower.level).damage * (1.0 + research[tower.side].fortify * 0.1)
 
-## Credits the tower whose projectile hurt a troop.
-func _on_troop_damaged(amount: float, source: Variant) -> void:
-	var tower := _source_tower(source)
-	if not tower.is_empty(): tower.damage_done += amount
-
 func _on_troop_died(source: Variant, troop: Node3D) -> void:
 	if not troops.has(troop): return
 	troops.erase(troop)
@@ -308,10 +293,8 @@ func can_afford(side: int, cost: float) -> bool:
 	return players[side].money + 1e-9 >= cost
 
 func _pay(side: int, cost: float) -> bool:
-	if not can_afford(side, cost): return _fail("Not enough money.")
+	if not can_afford(side, cost): return false
 	players[side].money = maxf(0.0, players[side].money - cost)
-	players[side].spent += cost
-	last_error = ""
 	return true
 
 func _distance(a: Vector3, b: Vector3) -> float:
@@ -320,12 +303,7 @@ func _distance(a: Vector3, b: Vector3) -> float:
 func _event(value: Dictionary) -> void:
 	if events.size() < 512: events.append(value)
 
-func _fail(text: String) -> bool:
-	last_error = text
-	return false
-
 func _finish(result: int) -> void:
 	if phase == "ended": return
 	phase = "ended"
 	winner = result
-	_event({"type": "ended", "text": "Draw" if result == 2 else ("Victory" if result == 0 else "Defeat"), "side": result})

@@ -11,9 +11,9 @@ func consume(event: Dictionary) -> void:
 	var type: String = event.get("type", "")
 	var side: int = event.get("side", 0)
 	var color := Color("b6c6d4") if side == 0 else Color("d1b4ac")
-	var from: Vector3 = event.get("from", event.get("position", Vector3.ZERO))
-	var to: Vector3 = event.get("to", event.get("position", from))
-	if type in ["shot", "projectile"]:
+	var from: Vector3 = event.get("from", Vector3.ZERO)
+	var to: Vector3 = event.get("to", from)
+	if type == "shot":
 		var node: Node3D = _add(ShotScene, from + Vector3.UP * 0.35)
 		node.get_node("Ball").material_override.albedo_color = color
 		var trail: MeshInstance3D = node.get_node("Trail")

@@ -57,12 +57,6 @@ func _setup_arena() -> void:
 	projectiles.name = "Projectiles"
 	add_child(projectiles)
 
-func _apply_base_materials(parent: Node, color: Color) -> void:
-	for child in parent.get_children():
-		if child is MeshInstance3D:
-			child.material_override = _material(color)
-		_apply_base_materials(child, color)
-
 func start_match(options: Dictionary = {}) -> void:
 	if not playing or match_model == null or match_model.phase == "ended":
 		difficulty = clampi(int(options.get("difficulty", 0)), 0, Rules.DIFFICULTIES.size() - 1)
@@ -422,12 +416,3 @@ func _load_profile() -> void:
 		for key in profile:
 			if data.get(key) is float or data.get(key) is int:
 				profile[key] = maxi(Rules.MIN_ELO if key == "elo" else 0, int(data[key]))
-
-func _material(color: Color) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if color.a < 1:
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return mat

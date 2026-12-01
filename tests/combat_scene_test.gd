@@ -46,7 +46,6 @@ func run_checks() -> void:
 	check(hulk.health.health == hp, "damage waits for the projectile to arrive")
 	var landed := await _run_until(func() -> bool: return hulk.health.health < hp, 60)
 	check(landed and is_equal_approx(hulk.health.health, hp - 12.0), "the projectile collides with the troop and damages its HealthComponent")
-	check(is_equal_approx(m.get_tower(sentry.tower_id).damage_done, 12.0), "the match credits the tower that fired")
 	await _frames(1)
 	var hulk_node: Node3D = troop_nodes[hulk.id]
 	check(hulk_node.health == hulk.health and hulk_node.health.get_parent() == hulk_node, "the troop node carries its HealthComponent as a child")
