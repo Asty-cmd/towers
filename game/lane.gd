@@ -4,16 +4,11 @@ extends RefCounted
 ## side 0 walks toward higher indices, side 1 toward lower ones. Each cell
 ## holds at most one troop (of either side), so "what is in front of me" is
 ## just the next few cells in the walking direction.
-##
-## Troops decide everything else themselves (scenes/troop/troop.gd): they ask
-## the lane whether the next cell is free, move into it, and look ahead along
-## it for enemies to attack.
 
 ## Lane cells in side 0's walking order (from the Board).
 var cells: Array[Vector2i] = []
 ## World position of each cell's centre at troop height.
 var points: Array[Vector3] = []
-## Length of one cell step in world units.
 var cell_length := 2.0
 ## Cells out from its own base where a side's troops enter the lane.
 var spawn_steps := 1
@@ -34,17 +29,14 @@ func size() -> int:
 	return cells.size()
 
 
-## +1 for side 0, -1 for side 1.
 func direction(side: int) -> int:
 	return 1 if side == 0 else -1
 
 
-## Index of `side`'s own base cell.
 func base_index(side: int) -> int:
 	return 0 if side == 0 else cells.size() - 1
 
 
-## Where `side`'s new troops enter the lane.
 func spawn_index(side: int) -> int:
 	return base_index(side) + direction(side) * mini(spawn_steps, cells.size() - 1)
 
@@ -67,7 +59,6 @@ func is_base(index: int) -> bool:
 	return index == 0 or index == cells.size() - 1
 
 
-## The troop standing in cell `index`, or null.
 func occupant(index: int) -> Object:
 	if not has_index(index): return null
 	var troop: Object = _occupants[index]
@@ -79,14 +70,12 @@ func is_free(index: int) -> bool:
 	return has_index(index) and not is_base(index) and occupant(index) == null
 
 
-## Puts `troop` into the free cell `index`.
 func place(troop: Object, index: int) -> bool:
 	if not is_free(index): return false
 	_occupants[index] = troop
 	return true
 
 
-## Moves `troop` from `from` into the free cell `to`.
 func move(troop: Object, from: int, to: int) -> bool:
 	if occupant(from) != troop or not is_free(to): return false
 	_occupants[from] = null
@@ -94,7 +83,6 @@ func move(troop: Object, from: int, to: int) -> bool:
 	return true
 
 
-## Frees whichever cell `troop` holds.
 func remove(troop: Object) -> void:
 	for index in _occupants.size():
 		if _occupants[index] == troop: _occupants[index] = null

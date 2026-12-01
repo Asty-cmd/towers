@@ -1,7 +1,5 @@
 extends RefCounted
-## Simple Factory: turns a tower's stats row (game/duel_rules.gd) into the
-## projectile modifiers its shots carry. Towers ask for their list here and
-## never construct modifiers themselves.
+## Builds the projectile modifiers for a tower's stats.
 
 const SplashModifier = preload("res://scenes/projectile/modifiers/splash_modifier.gd")
 const SlowModifier = preload("res://scenes/projectile/modifiers/slow_modifier.gd")

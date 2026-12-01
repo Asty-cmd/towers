@@ -1,12 +1,6 @@
 extends RefCounted
-## Match authority (the Model in MVC). The scene presents this state; all
-## purchases use this one API. Troops run themselves (scenes/troop/troop.gd);
-## the match only spawns them, keeps the lane queue they walk on
-## (game/lane.gd), calls their tick() each step and settles the bounty when
-## one dies. Where things are on the battlefield is the
-## injected board's job (level/board.gd): the match asks it which cells each
-## side may build on, where troops spawn, where they walk next and where the
-## bases stand, so a repainted or swapped level needs no change here.
+## Match rules: economy, phases, towers, AI and bases. Troops run themselves;
+## the match spawns them, keeps the lane queue and calls their tick() each step.
 const Rules = preload("res://game/duel_rules.gd")
 const Brain = preload("res://game/duel_ai.gd")
 const Lane = preload("res://game/lane.gd")
@@ -21,16 +15,12 @@ var troop_scenes: Dictionary = {
 ## Heights above the board surface for model positions.
 const TROOP_HEIGHT := 0.5
 const TOWER_HEIGHT := 1.5
-## How many lane cells out from its base a base can shoot.
 const BASE_REACH := 3
-## The Board (a GridMap) this match is played on. Passed in, never looked up,
-## so tests choose the level (dependency injection).
 var board: Node
 var players: Array = []
 var towers: Array = []
 ## Live troop nodes, in spawn order (troops waiting at their base included).
 var troops: Array = []
-## The lane queue: which troop stands in which lane cell.
 var lane: RefCounted
 ## Where troop nodes are added (main sets its world; defaults to the board).
 var troop_parent: Node
@@ -67,7 +57,6 @@ func is_sudden_death() -> bool:
 
 func can_build(side: int, cell: Vector2i) -> bool:
 	if side not in [0, 1] or phase == "ended" or is_sudden_death(): return false
-	# The painted level decides where each side may build; lane tiles never are pads.
 	if board.pad_owner(cell) != side: return false
 	var total := 0
 	for tower in towers:
@@ -107,7 +96,6 @@ func _notification(what: int) -> void:
 	for troop in troops:
 		if is_instance_valid(troop): troop.queue_free()
 
-## Removes every troop node (a new match is starting).
 func clear_troops() -> void:
 	for troop in troops:
 		if is_instance_valid(troop): troop.queue_free()
@@ -118,11 +106,9 @@ func get_troop(id: int) -> Node3D:
 		if troop.id == id: return troop
 	return null
 
-## True while tower and projectile nodes should be running.
 func combat_active() -> bool:
 	return phase == "battle" and time_scale > 0.0
 
-## A splash projectile exploded at `at`; main shows the blast.
 func report_explosion(from: Vector3, at: Vector3, side: int) -> void:
 	_event({"type": "explosion", "from": from, "to": at, "side": side})
 
@@ -204,12 +190,9 @@ func _tick(dt: float) -> void:
 		prep_remaining -= dt
 		if prep_remaining <= 0: skip_prep()
 		return
-	# Towers are not stepped here: tower nodes sense, aim and fire on their own
-	# and their projectiles damage troops through each troop's HealthComponent.
-	# Troops are stepped here, in spawn order, so the lane queue is first come,
-	# first served and pause, game speed and tests all drive the same loop.
+	# Troops step in spawn order, so the lane queue is first come, first served.
 	for troop in troops.duplicate():
-		if is_instance_valid(troop): troop.tick(dt)
+		troop.tick(dt)
 	_update_bases(dt)
 	if players[0].health <= 0 or players[1].health <= 0:
 		_finish(2 if players[0].health <= 0 and players[1].health <= 0 else (1 if players[0].health <= 0 else 0))
@@ -244,11 +227,10 @@ func _update_bases(dt: float) -> void:
 	for side in range(2):
 		_base_timers[side] -= dt
 		if _base_timers[side] > 0: continue
-		# Each base shoots the nearest enemy troop within BASE_REACH cells.
 		var nearest := BASE_REACH + 1
 		var target: Node3D = null
 		for troop in troops:
-			if troop.side == side or not troop.is_on_lane(): continue
+			if not troop.is_in_group(Rules.TEAM_GROUPS[1 - side]): continue
 			var distance: int = lane.steps_to_enemy_base(troop.side, troop.cell_index)
 			if distance < nearest:
 				nearest = distance
@@ -270,13 +252,11 @@ func target_score(tower: Dictionary, troop: Node3D) -> float:
 		"Nearest": return -_distance(tower.position, troop.position)
 	return troop.progress()
 
-## Credits a tower whose projectile hurt a troop (the source is that shot's
-## ProjectileStats; troop blows and base shots name no tower).
+## Credits the tower whose projectile hurt a troop.
 func _on_troop_damaged(amount: float, source: Variant) -> void:
 	var tower := _source_tower(source)
 	if not tower.is_empty(): tower.damage_done += amount
 
-## A troop's health reached zero: remove it and pay whoever killed it.
 func _on_troop_died(source: Variant, troop: Node3D) -> void:
 	if not troops.has(troop): return
 	troops.erase(troop)
@@ -289,7 +269,6 @@ func _on_troop_died(source: Variant, troop: Node3D) -> void:
 	if not tower.is_empty(): tower.kills += 1
 	_event({"type": "death", "to": troop.position, "side": troop.side})
 
-## The tower named by a damage source, if it still stands.
 func _source_tower(source: Variant) -> Dictionary:
 	if source == null: return {}
 	var id: Variant = source.get("tower_id")

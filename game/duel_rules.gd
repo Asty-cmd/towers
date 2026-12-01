@@ -8,6 +8,8 @@ const TOWERS: Dictionary = {
 	"frost": {"name": "Frost Tower", "description": "Slows its target so your other towers have more time to fire.", "cost": 80, "hp": 135.0, "damage": 6.0, "interval": 0.95, "range": 7.0, "splash": 0.0, "slow": 0.45, "color": Color("344047")},
 	"sniper": {"name": "Longbow", "description": "Long-range shots punish high-health troops.", "cost": 130, "hp": 110.0, "damage": 45.0, "interval": 2.0, "range": 11.0, "splash": 0.0, "slow": 0.0, "color": Color("38333d")}
 }
+## Scene-tree group of each side's troops on the lane, indexed by side.
+const TEAM_GROUPS: Array[StringName] = [&"blue", &"red"]
 const TROOPS: Dictionary = {
 	"soldier": {"name": "Troop", "description": "The original $10 troop. A dependable front-line fighter.", "cost": 10, "hp": 35.0, "damage": 7.0, "interval": 0.9, "speed": 2.7, "range": 1.25, "structure_range": 2.6, "tower_mult": 1.0, "bounty": 3, "color": Color("4b4b4b")},
 	"runner": {"name": "Runner", "description": "Fast and cheap pressure. Fragile without a front line.", "cost": 18, "hp": 32.0, "damage": 6.0, "interval": 0.65, "speed": 4.4, "range": 1.15, "structure_range": 2.6, "tower_mult": 0.8, "bounty": 4, "color": Color("746953")},

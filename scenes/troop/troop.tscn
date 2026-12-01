@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bbwcbp5nkamwc" path="res://scenes/troop/troop.gd" id="1_44abo"]
 [ext_resource type="Script" path="res://scenes/components/health_component.gd" id="2_health"]
-[ext_resource type="Script" path="res://scenes/components/health_bar_3d.gd" id="3_bar"]
+[ext_resource type="PackedScene" path="res://scenes/components/health_bar_3d.tscn" id="3_bar"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_ia583"]
 
@@ -38,9 +38,8 @@ shape = SubResource("BoxShape3D_hitbox")
 [node name="Health" type="Node" parent="."]
 script = ExtResource("2_health")
 
-[node name="HealthBar" type="Node3D" parent="." node_paths=PackedStringArray("health")]
+[node name="HealthBar" parent="." node_paths=PackedStringArray("health") instance=ExtResource("3_bar")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, 0)
-script = ExtResource("3_bar")
 health = NodePath("../Health")
 size = Vector2(0.95, 0.1)
 fill_color = Color(0.61960787, 0.6901961, 0.5764706, 1)

@@ -105,7 +105,7 @@ The game follows a Model-View-Controller split:
 **Towers.** Each tower (`scenes/tower/`) runs itself:
 
 - It senses enemies with a Range `Area3D` sphere.
-- It tells friend from foe by groups (`game/teams.gd`).
+- It tells friend from foe by the `blue` and `red` groups.
 - It fires a projectile (`scenes/projectile/`) that homes in on the target.
 
 When the projectile's area touches a troop's hitbox, it damages that troop's `HealthComponent` directly (`take_damage(damage, stats)`). A troop's HP lives only in that component: the match creates it with the troop and only listens to its signals, crediting the tower named in the shot's `ProjectileStats` and paying the bounty when the troop dies. Melee blows and base shots go through the same `take_damage()`. Splash and slow effects are `ProjectileModifier` commands that `modifier_factory.gd` attaches to each tower; when it fires, they edit the new shot's stats.
