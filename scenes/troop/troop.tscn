@@ -4,202 +4,42 @@
 [ext_resource type="Script" path="res://scenes/components/health_component.gd" id="2_health"]
 [ext_resource type="PackedScene" path="res://scenes/components/health_bar_3d.tscn" id="3_bar"]
 
-[sub_resource type="StandardMaterial3D" id="Mat_body"]
-albedo_color = Color(0.160784, 0.160784, 0.160784, 1)
-roughness = 1.0
+[sub_resource type="BoxMesh" id="BoxMesh_ia583"]
 
-[sub_resource type="StandardMaterial3D" id="Mat_team"]
+[sub_resource type="BoxMesh" id="BoxMesh_5s7t1"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1am8u"]
+albedo_color = Color(0.16078432, 0.16078432, 0.16078432, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
 resource_local_to_scene = true
-albedo_color = Color(0.501961, 0.603922, 0.709804, 1)
-roughness = 1.0
-
-[sub_resource type="StandardMaterial3D" id="Mat_shield"]
-albedo_color = Color(0.235294, 0.235294, 0.235294, 1)
-roughness = 1.0
-
-[sub_resource type="StandardMaterial3D" id="Mat_pack"]
-albedo_color = Color(0.466667, 0.45098, 0.415686, 1)
-roughness = 1.0
-
-[sub_resource type="StandardMaterial3D" id="Mat_bow"]
-albedo_color = Color(0.215686, 0.215686, 0.215686, 1)
-roughness = 1.0
-
-[sub_resource type="BoxMesh" id="Box_soldier_body"]
-size = Vector3(1, 1, 1)
-
-[sub_resource type="BoxMesh" id="Box_soldier_band"]
-size = Vector3(1.025, 0.15, 1.025)
-
-[sub_resource type="BoxMesh" id="Box_runner_body"]
-size = Vector3(0.7, 0.8, 0.7)
-
-[sub_resource type="BoxMesh" id="Box_runner_band"]
-size = Vector3(0.725, 0.15, 0.725)
-
-[sub_resource type="BoxMesh" id="Box_hulk_body"]
-size = Vector3(1.45, 1.6, 1.45)
-
-[sub_resource type="BoxMesh" id="Box_hulk_band"]
-size = Vector3(1.475, 0.15, 1.475)
-
-[sub_resource type="BoxMesh" id="Box_hulk_shield"]
-size = Vector3(0.18, 0.8, 1)
-
-[sub_resource type="BoxMesh" id="Box_sapper_body"]
-size = Vector3(0.9, 1.1, 1)
-
-[sub_resource type="BoxMesh" id="Box_sapper_band"]
-size = Vector3(0.925, 0.15, 1.025)
-
-[sub_resource type="BoxMesh" id="Box_sapper_pack"]
-size = Vector3(0.28, 0.55, 0.8)
-
-[sub_resource type="BoxMesh" id="Box_ranger_body"]
-size = Vector3(0.8, 1.1, 0.8)
-
-[sub_resource type="BoxMesh" id="Box_ranger_band"]
-size = Vector3(0.825, 0.15, 0.825)
-
-[sub_resource type="BoxMesh" id="Box_ranger_bow"]
-size = Vector3(0.75, 0.12, 0.15)
-
-[sub_resource type="BoxShape3D" id="Shape_soldier"]
-size = Vector3(1, 1, 1)
-
-[sub_resource type="BoxShape3D" id="Shape_runner"]
-size = Vector3(0.7, 0.8, 0.7)
-
-[sub_resource type="BoxShape3D" id="Shape_hulk"]
-size = Vector3(1.45, 1.6, 1.45)
-
-[sub_resource type="BoxShape3D" id="Shape_sapper"]
-size = Vector3(0.9, 1.1, 1)
-
-[sub_resource type="BoxShape3D" id="Shape_ranger"]
-size = Vector3(0.8, 1.1, 0.8)
 
 [node name="Troop" type="CharacterBody3D" unique_id=721057398]
 collision_layer = 0
 collision_mask = 0
 script = ExtResource("1_44abo")
 
-[node name="Model" type="Node3D" parent="."]
+[node name="Color" type="MeshInstance3D" parent="." unique_id=1750717545]
+transform = Transform3D(1.025, 0, 0, 0, 0.15, 0, 0, 0, 1.025, 0, 0.32, 0)
+mesh = SubResource("BoxMesh_ia583")
 
-[node name="soldier" type="Node3D" parent="Model"]
-visible = false
-
-[node name="Body" type="MeshInstance3D" parent="Model/soldier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
-mesh = SubResource("Box_soldier_body")
-material_override = SubResource("Mat_body")
-
-[node name="Band" type="MeshInstance3D" parent="Model/soldier"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, 0)
-mesh = SubResource("Box_soldier_band")
-material_override = SubResource("Mat_team")
-
-[node name="runner" type="Node3D" parent="Model"]
-visible = false
-
-[node name="Body" type="MeshInstance3D" parent="Model/runner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
-mesh = SubResource("Box_runner_body")
-material_override = SubResource("Mat_body")
-
-[node name="Band" type="MeshInstance3D" parent="Model/runner"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
-mesh = SubResource("Box_runner_band")
-material_override = SubResource("Mat_team")
-
-[node name="hulk" type="Node3D" parent="Model"]
-visible = false
-
-[node name="Body" type="MeshInstance3D" parent="Model/hulk"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
-mesh = SubResource("Box_hulk_body")
-material_override = SubResource("Mat_body")
-
-[node name="Band" type="MeshInstance3D" parent="Model/hulk"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0)
-mesh = SubResource("Box_hulk_band")
-material_override = SubResource("Mat_team")
-
-[node name="Shield" type="MeshInstance3D" parent="Model/hulk"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.77, 0.25, 0)
-mesh = SubResource("Box_hulk_shield")
-material_override = SubResource("Mat_shield")
-
-[node name="sapper" type="Node3D" parent="Model"]
-visible = false
-
-[node name="Body" type="MeshInstance3D" parent="Model/sapper"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
-mesh = SubResource("Box_sapper_body")
-material_override = SubResource("Mat_body")
-
-[node name="Band" type="MeshInstance3D" parent="Model/sapper"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0)
-mesh = SubResource("Box_sapper_band")
-material_override = SubResource("Mat_team")
-
-[node name="Pack" type="MeshInstance3D" parent="Model/sapper"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.58, 0.12, 0)
-mesh = SubResource("Box_sapper_pack")
-material_override = SubResource("Mat_pack")
-
-[node name="ranger" type="Node3D" parent="Model"]
-visible = false
-
-[node name="Body" type="MeshInstance3D" parent="Model/ranger"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
-mesh = SubResource("Box_ranger_body")
-material_override = SubResource("Mat_body")
-
-[node name="Band" type="MeshInstance3D" parent="Model/ranger"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0)
-mesh = SubResource("Box_ranger_band")
-material_override = SubResource("Mat_team")
-
-[node name="Bow" type="MeshInstance3D" parent="Model/ranger"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0.15, 0)
-mesh = SubResource("Box_ranger_bow")
-material_override = SubResource("Mat_bow")
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1039938196]
+mesh = SubResource("BoxMesh_5s7t1")
+surface_material_override/0 = SubResource("StandardMaterial3D_1am8u")
 
 [node name="Hitbox" type="Area3D" parent="." unique_id=1418820577]
 collision_layer = 2
 collision_mask = 0
 monitoring = false
 
-[node name="soldier" type="CollisionShape3D" parent="Hitbox"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
-shape = SubResource("Shape_soldier")
-disabled = true
-
-[node name="runner" type="CollisionShape3D" parent="Hitbox"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
-shape = SubResource("Shape_runner")
-disabled = true
-
-[node name="hulk" type="CollisionShape3D" parent="Hitbox"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
-shape = SubResource("Shape_hulk")
-disabled = true
-
-[node name="sapper" type="CollisionShape3D" parent="Hitbox"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
-shape = SubResource("Shape_sapper")
-disabled = true
-
-[node name="ranger" type="CollisionShape3D" parent="Hitbox"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
-shape = SubResource("Shape_ranger")
-disabled = true
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hitbox" unique_id=905361188]
+shape = SubResource("BoxShape3D_hitbox")
 
 [node name="Health" type="Node" parent="."]
 script = ExtResource("2_health")
 
 [node name="HealthBar" parent="." node_paths=PackedStringArray("health") instance=ExtResource("3_bar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, 0)
 health = NodePath("../Health")
 size = Vector2(0.95, 0.1)
 fill_color = Color(0.61960787, 0.6901961, 0.5764706, 1)

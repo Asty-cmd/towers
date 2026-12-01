@@ -12,6 +12,7 @@ signal attacked_base(troop: Node3D, amount: float)
 
 const Rules = preload("res://game/duel_rules.gd")
 const FIRST_ATTACK_DELAY := 0.1
+const TEAM_COLORS := [Color("809ab5"), Color("b3827c")]
 
 var id := -1
 var side := -1
@@ -35,9 +36,7 @@ var _step := 1.0
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
 
-var body: MeshInstance3D
-
-@onready var models: Node3D = $Model
+@onready var body: MeshInstance3D = $MeshInstance3D
 @onready var hitbox: Area3D = $Hitbox
 @onready var health: Node = $Health
 @onready var health_bar: Node3D = $HealthBar
@@ -54,7 +53,7 @@ func setup(troop_lane: RefCounted, troop_id: int, troop_side: int, troop_kind: S
 	attack_interval = stats.interval
 	reach = maxi(1, int(stats.range / lane.cell_length))
 	health.reset(stats.hp * multiplier, stats.hp * multiplier)
-	_show_model()
+	_apply_team()
 	position = lane.points[lane.base_index(side)]
 	_set_on_lane(false)
 	_enter_lane()
@@ -127,15 +126,10 @@ func _set_on_lane(value: bool) -> void:
 	hitbox.set_deferred("monitorable", value)
 	if value: add_to_group(Rules.TEAM_GROUPS[side])
 
-## Shows this kind's model and hitbox, faces it toward the enemy and tints
-## its band.
-func _show_model() -> void:
-	for child in models.get_children(): child.visible = child.name == kind
-	var shown: Node3D = models.get_node(kind)
-	body = shown.get_node("Body")
-	models.rotation.y = 0.0 if side == 0 else PI
-	var band: MeshInstance3D = shown.get_node("Band")
-	band.material_override.albedo_color = Color("809ab5") if side == 0 else Color("b3827c")
-	for shape in hitbox.get_children():
-		shape.set_deferred("disabled", shape.name != kind)
-	health_bar.position = Vector3(0, body.mesh.size.y + 0.08, 0)
+func _apply_team() -> void:
+	var band := StandardMaterial3D.new()
+	band.albedo_color = TEAM_COLORS[side]
+	$Color.material_override = band
+	if side == 1 and has_node("Box"):
+		$Box.position = Vector3(-$Box.position.x, $Box.position.y, -$Box.position.z)
+		$Box.rotation.y += PI

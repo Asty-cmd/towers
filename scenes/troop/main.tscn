@@ -4,6 +4,11 @@
 [ext_resource type="PackedScene" uid="uid://bu5ndgc62by8o" path="res://scenes/ui/hud.tscn" id="2_3lgeb"]
 [ext_resource type="PackedScene" uid="uid://cjj2to046kq48" path="res://levels/duel_01.tscn" id="3_board"]
 [ext_resource type="Texture2D" uid="uid://bkx8bske224rq" path="res://level/grass2.png" id="4_asngm"]
+[ext_resource type="PackedScene" uid="uid://d1pg77lgexnsr" path="res://scenes/troop/troop.tscn" id="5_soldier"]
+[ext_resource type="PackedScene" uid="uid://os1jgslw78vs" path="res://scenes/troop/runner.tscn" id="6_runner"]
+[ext_resource type="PackedScene" uid="uid://c0lm11rv7p2k" path="res://scenes/troop/guardian.tscn" id="7_hulk"]
+[ext_resource type="PackedScene" uid="uid://byevrffusnrm4" path="res://scenes/troop/sapper.tscn" id="8_sapper"]
+[ext_resource type="PackedScene" uid="uid://nxb2y7666b60" path="res://scenes/troop/ranger.tscn" id="9_ranger"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_asngm"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -115,6 +120,13 @@ ring_segments = 6
 [node name="Node3D" type="Node3D" unique_id=2127717390]
 transform = Transform3D(1.0000001, 0, 0, 0, 1, 0, 0, 0, 1.0000001, 0, 0, 0)
 script = ExtResource("1_3lgeb")
+troop_scenes = Dictionary[String, PackedScene]({
+"hulk": ExtResource("7_hulk"),
+"ranger": ExtResource("9_ranger"),
+"runner": ExtResource("6_runner"),
+"sapper": ExtResource("8_sapper"),
+"soldier": ExtResource("5_soldier")
+})
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=731520087]
 transform = Transform3D(-0.8660254, -0.43301278, 0.25, 0, 0.49999997, 0.86602545, -0.50000006, 0.75, -0.43301266, 0, 0, 0)
