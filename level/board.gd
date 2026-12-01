@@ -1,17 +1,13 @@
 class_name Board
 extends GridMap
 ## The battlefield. Paint it in the editor with the GridMap panel; the rules
-## read the tiles by their MeshLibrary item name (level/tiles.tres):
+## read the tiles by their MeshLibrary item name:
 ##   lane       troops walk along connected lane tiles from base to base
 ##   pad_blue   the player (side 0) may build here
 ##   pad_red    the AI (side 1) may build here
 ##   ground / blocked   decoration only
 ##
-## Cells are Vector2i(x, z) on GridMap layer y = 0. Every cell <-> world
-## conversion goes through map_to_local / local_to_map plus the node's own
-## transform, so the level can be moved, re-tiled or swapped without touching
-## any gameplay code. The match builds its lane queue (game/lane.gd) from
-## lane() and never does grid arithmetic itself.
+## Cells are Vector2i(x, z) on GridMap layer y = 0.
 
 @export var display_name := "Frontline"
 @export var lane_tile: StringName = &"lane"

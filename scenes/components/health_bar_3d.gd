@@ -1,9 +1,7 @@
 class_name HealthBar3D
 extends Node3D
-## A billboard health bar that listens to a HealthComponent (observer).
-## Instance health_bar_3d.tscn where the bar should float: its Back quad is the
-## dark backing and its Fill quad shrinks toward the left as health drops. Hidden at full health unless
-## always_show is set (towers set it while selected).
+## A billboard health bar that follows a HealthComponent. Hidden at full
+## health unless always_show is set.
 
 ## The HealthComponent to show. Untyped so headless runs without the editor
 ## class cache can load scenes that use it.
@@ -33,7 +31,6 @@ var _fill_mesh: QuadMesh
 func _ready() -> void:
 	_refresh()
 
-## Fraction of the bar that is filled, from 0 to 1.
 func shown_ratio() -> float:
 	return health.ratio() if health else 1.0
 

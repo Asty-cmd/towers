@@ -1,7 +1,5 @@
 extends Node3D
 ## Bounded visual projectiles. Advance is driven by the match's pause/speed clock.
-## The meshes are scenes: scenes/effects/shot_effect.tscn (ball and trail) and
-## scenes/effects/burst_effect.tscn (explosions and deaths).
 const LIMIT := 100
 const ShotScene = preload("res://scenes/effects/shot_effect.tscn")
 const BurstScene = preload("res://scenes/effects/burst_effect.tscn")
