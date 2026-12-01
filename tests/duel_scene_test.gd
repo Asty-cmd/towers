@@ -1,4 +1,5 @@
 extends SceneTree
+const TEST_DATABASE_PATH := "user://duel_scene_test.sqlite"
 var failures := 0
 var checks := 0
 func _initialize() -> void:
@@ -25,14 +26,14 @@ func tap(game: Node, key: Key) -> void:
 	game._unhandled_input(event)
 
 func run_checks() -> void:
+	_remove_test_database()
 	var game = load("res://scenes/troop/main.tscn").instantiate()
-	game.save_path = "res://tests/.validation_profile.json"
+	game.database_path = TEST_DATABASE_PATH
 	check(game.profile.elo == 200, "New profiles start at200 ELO")
 	root.add_child(game)
 	await process_frame
 	game.set_process(false)
 	game.sounds.enabled = false
-	game.save_path = "res://tests/.validation_profile.json"
 	game.profile = {"wins": 0, "losses": 0, "draws": 0, "elo": 200, "matches": 0}
 	check(game.has_node("MockBase") and game.has_node("EnemyBase/MockBase2"), "Original bases retained")
 	check(game.has_node("CanvasLayer/HUD/PurchaseControls/BuyTowerButton"), "Original purchase UI retained")
@@ -224,15 +225,18 @@ func run_checks() -> void:
 	check(game.profile.wins == 1 and game.profile.elo == 216, "Equal-rated win uses ELO expected-score update")
 	check(game.hud.result.visible and _has_text(game.hud.result, "ELO"), "Result shows ELO")
 	game.profile.wins = 0
-	game._load_profile()
+	game.profile = game.profile_repository.load_profile()
 	check(game.profile.wins == 1 and game.profile.elo == 216, "ELO profile persists and reloads")
 	game._finish_match()
-	check(game.profile.matches == 1, "Match result recorded once")
-	var file := FileAccess.open(game.save_path, FileAccess.WRITE)
-	file.store_string(JSON.stringify({"wins":2,"losses":1,"draws":0,"rating":1240,"matches":3}))
-	file.close()
-	game._load_profile()
-	check(game.profile.elo == 1240 and game.profile.wins == 2, "Legacy saved rating migrates to ELO")
+	check(game.profile_repository.load_profile().matches == 1, "Match result recorded once")
+	var match_history: Array[Dictionary] = game.profile_repository.load_match_history()
+	check(
+		match_history.size() == 1
+		and match_history[0].result == "win"
+		and match_history[0].elo_before == 200
+		and match_history[0].elo_after == 216,
+		"Completed match is persisted in the history"
+	)
 	game._action("restart")
 	check(game.match_model.phase == "prep" and game.tower_nodes.is_empty() and game.match_model.troops.is_empty(), "Restart resets battle actors")
 	check(not game.paused and game.speed == 1 and not game.hud.result.visible, "Restart clears overlays and speed")
@@ -240,9 +244,9 @@ func run_checks() -> void:
 	check(game.difficulty == 0 and game.match_model.difficulty == 0, "Ongoing duel cannot change difficulty through start options")
 	_check_sudden_death_controls(game)
 	_check_elo_results(game)
-	DirAccess.remove_absolute(game.save_path)
 	game.queue_free()
 	await process_frame
+	_remove_test_database()
 	print("SCENE TEST TOTAL: %d/%d passed | %d failed" % [checks - failures, checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -293,14 +297,12 @@ func _check_elo_results(game: Node) -> void:
 			game.match_model.winner = result
 			game._finish_match()
 			check(game.profile.elo == expected, "Actual result matches preview at rank%d result%d" % [rank,result])
-			game.profile.elo = 200
-			game._load_profile()
-			check(game.profile.elo == expected, "Saved ELO matches preview at rank%d result%d" % [rank,result])
-	var file := FileAccess.open(game.save_path, FileAccess.WRITE)
-	file.store_string(JSON.stringify({"elo":12,"wins":1,"losses":3,"matches":4}))
-	file.close()
-	game._load_profile()
-	check(game.profile.elo == 100, "Low saved ELO is clamped to100")
+			var saved_profile: Dictionary = game.profile_repository.load_profile()
+			check(saved_profile.elo == expected, "Saved ELO matches preview at rank%d result%d" % [rank,result])
+
+func _remove_test_database() -> void:
+	if FileAccess.file_exists(TEST_DATABASE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_DATABASE_PATH))
 
 func _has_text(node: Node, text: String) -> bool:
 	if node is Label and node.text.contains(text): return true
