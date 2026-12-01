@@ -64,10 +64,9 @@ func _build(m: RefCounted, own_towers: Array[Dictionary], kind: String) -> bool:
 		if not m.sell_tower(1, weakest.id):
 			return false
 
+	# The board lists the AI's pads (sorted by x, then z); keep the free ones.
 	var cells: Array[Vector2i] = []
-	for x in range(1, Rules.GRID_HALF_SIZE.x + 1):
-		for y in range(-Rules.GRID_HALF_SIZE.y, Rules.GRID_HALF_SIZE.y + 1):
-			var cell := Vector2i(x, y)
-			if m.can_build(1, cell):
-				cells.append(cell)
+	for cell in m.board.pad_cells(1):
+		if m.can_build(1, cell):
+			cells.append(cell)
 	return not cells.is_empty() and m.buy_tower(1, kind, _pick(cells))

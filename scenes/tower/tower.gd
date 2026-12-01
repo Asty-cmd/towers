@@ -1,6 +1,34 @@
 
 extends Node3D
-## Visual representation of a tower. The match owns purchasing and combat.
+## A placed tower. The match (model) owns its stats, HP and the damage rules;
+## this node runs the tower itself: its Range sphere (Area3D) notices enemy
+## troops entering and leaving, it picks a target with the match's targeting
+## rule, and on its own clock it fires homing projectiles carrying its
+## projectile modifiers. Main only creates and removes tower nodes.
+
+## Emitted for every shot (observer): main plays the attack sound.
+signal fired(tower: Dictionary)
+
+const Rules = preload("res://game/duel_rules.gd")
+const Teams = preload("res://game/teams.gd")
+const ProjectileScene = preload("res://scenes/projectile/projectile.tscn")
+const ModifierFactory = preload("res://scenes/projectile/modifier_factory.gd")
+## Delay before a new tower's first shot.
+const FIRST_SHOT_DELAY := 0.25
+## Where shots leave the tower, above its base.
+const MUZZLE := Vector3(0, 1.0, 0)
+
+var tower_id := -1
+var match_model: RefCounted
+## Where projectiles are added; they must outlive the tower that fired them.
+var projectile_parent: Node
+var cooldown := FIRST_SHOT_DELAY
+## ProjectileModifiers applied to every shot, rebuilt when kind/level change.
+var modifiers: Array = []
+## Enemy troop nodes currently inside the Range sphere. Untyped: entries can
+## be freed between physics frames and are pruned when targeting.
+var enemies_in_range: Array = []
+
 var _kind := ""
 var _side := -1
 var _level := 0
@@ -14,8 +42,19 @@ var _bar_fill_mesh: QuadMesh
 const BAR_SIZE := Vector2(1.35, 0.12)
 
 @onready var body: MeshInstance3D = $MeshInstance3D
+@onready var range_area: Area3D = $Range
+@onready var range_shape: CollisionShape3D = $Range/CollisionShape3D
+
+## Connects this node to its match record. Called by main after add_child.
+func setup(model: RefCounted, data: Dictionary, shots_parent: Node) -> void:
+	match_model = model
+	tower_id = data.id
+	projectile_parent = shots_parent
+	sync(data)
 
 func _ready() -> void:
+	range_area.area_entered.connect(_on_range_entered)
+	range_area.area_exited.connect(_on_range_exited)
 	body.material_override = _material(Color("252525"))
 	_details = Node3D.new()
 	add_child(_details)
@@ -34,6 +73,51 @@ func _ready() -> void:
 	_bar_back.hide()
 	_bar_fill.hide()
 
+func _process(_delta: float) -> void:
+	if match_model == null: return
+	var data: Dictionary = match_model.get_tower(tower_id)
+	if not data.is_empty(): sync(data)
+
+func _physics_process(delta: float) -> void:
+	if match_model == null or _last_data.is_empty() or not match_model.combat_active(): return
+	cooldown = maxf(0.0, cooldown - delta * match_model.time_scale)
+	if cooldown > 0.0: return
+	var target := pick_target()
+	if target == null: return
+	cooldown = Rules.tower_stats(_kind, _level).interval
+	_fire(target)
+
+## The enemy troop in range the match's targeting rule likes best, or null.
+func pick_target() -> Node3D:
+	var best: Node3D = null
+	var best_score := -INF
+	var live: Array = []
+	for troop in enemies_in_range:
+		if not Teams.is_enemy(troop, Teams.TROOPS, _side): continue
+		live.append(troop)
+		var record: Dictionary = match_model.get_troop(troop.troop_id)
+		if record.is_empty() or record.hp <= 0: continue
+		var score: float = match_model.target_score(_last_data, record)
+		if score > best_score:
+			best_score = score
+			best = troop
+	enemies_in_range = live
+	return best
+
+func _fire(target: Node3D) -> void:
+	var projectile := ProjectileScene.instantiate()
+	projectile_parent.add_child(projectile)
+	projectile.launch(match_model, _last_data, global_position + MUZZLE, target, match_model.tower_damage(_last_data), modifiers)
+	fired.emit(_last_data)
+
+func _on_range_entered(area: Area3D) -> void:
+	var troop := area.get_parent()
+	if Teams.is_enemy(troop, Teams.TROOPS, _side) and not enemies_in_range.has(troop):
+		enemies_in_range.append(troop)
+
+func _on_range_exited(area: Area3D) -> void:
+	enemies_in_range.erase(area.get_parent())
+
 func sync(data: Dictionary) -> void:
 	_last_data = data
 	position = data.get("position", position)
@@ -44,6 +128,10 @@ func sync(data: Dictionary) -> void:
 		_kind = kind
 		_side = side
 		_level = level
+		Teams.join(self, Teams.TOWERS, side)
+		var stats: Dictionary = Rules.tower_stats(kind, level)
+		range_shape.shape.radius = stats.range
+		modifiers = ModifierFactory.for_tower(stats)
 		_rebuild_details()
 	var hp: float = data.get("hp", 1.0)
 	var maximum: float = maxf(1.0, data.get("max_hp", hp))

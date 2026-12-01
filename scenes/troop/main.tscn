@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://dotosys4g6ndm" path="res://scenes/troop/duel_main.gd" id="1_3lgeb"]
 [ext_resource type="PackedScene" uid="uid://bu5ndgc62by8o" path="res://scenes/ui/hud.tscn" id="2_3lgeb"]
+[ext_resource type="PackedScene" path="res://levels/duel_01.tscn" id="3_board"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_cbpws"]
 size = Vector3(2, 8, 1)
@@ -89,6 +90,8 @@ script = ExtResource("1_3lgeb")
 [node name="Camera3D" type="Camera3D" parent="." unique_id=546528599]
 transform = Transform3D(0.9999999, 0, 0, 0, 0.4999999, 0.8660255, 0, -0.8660253, 0.49999988, 0, 15.171785, 8.794412)
 current = true
+
+[node name="Board" parent="." unique_id=1803442690 instance=ExtResource("3_board")]
 
 [node name="MockBase" type="MeshInstance3D" parent="." unique_id=101917199]
 transform = Transform3D(5, 0, 0, 0, 1, 0, 0, 0, 16.25, -21.499998, 3.9207387, 0)

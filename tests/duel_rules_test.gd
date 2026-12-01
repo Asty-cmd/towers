@@ -1,10 +1,16 @@
 extends SceneTree
 const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
+const ProjectileStats = preload("res://scenes/projectile/projectile_stats.gd")
+const BoardScene = preload("res://levels/duel_01.tscn")
+## The painted level every model test plays on (injected into each Match).
+var board: Node
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	board = BoardScene.instantiate()
+	root.add_child(board)
 	var m = fresh()
 	check(m.players[0] == m.players[1], "both sides have identical initial resources")
 	check(m.phase == "prep" and m.prep_remaining == 25.0, "25 second preparation")
@@ -66,8 +72,9 @@ func _initialize() -> void:
 	m._spawn(1,"hulk")
 	m.troops[0].position = Vector3(-2,0.5,0)
 	var hp: float = m.troops[0].hp
-	m.step(1)
-	check(m.troops[0].hp < hp, "towers attack incoming opposing troops")
+	# Tower nodes fire projectiles; a projectile reaching a troop calls apply_hit.
+	# (tests/combat_scene_test.gd covers the physics side.)
+	check(m.apply_hit(m.troops[0].id, _hit(m, m.towers[0])) and m.troops[0].hp == hp - 12.0, "tower projectile hits damage incoming opposing troops")
 	m = fresh()
 	m.buy_tower(0,"sentry",Vector2i(-2,1))
 	m.skip_prep()
@@ -103,7 +110,7 @@ func _initialize() -> void:
 	paid = m.players[0].money
 	check(m.troop_counts(0) == 60 and not m.send_troop(0,"soldier") and m.players[0].money == paid, "live troop capacity rejects the61st order without charge")
 	# The AI buys both kinds of unit; it cannot obtain free initial defenses.
-	m = Match.new(0,42)
+	m = Match.new(board, 0,42)
 	m.step(25.5)
 	check(m.players[1].built > 0 and m.players[1].sent > 0, "AI prepares both towers and troops")
 	check(m.players[1].spent > 0 and m.players[1].money < 500, "AI purchases consume real money")
@@ -131,7 +138,15 @@ func _initialize() -> void:
 	_replacement_test()
 	print("\n=== SUDDEN DEATH TESTS ===")
 	_sudden_death_test()
-	
+	print("\n=== BOARD TESTS ===")
+	_board_tests()
+	print("\n=== PROJECTILE HIT TESTS ===")
+	_projectile_hit_tests()
+	print("\n=== TARGETING TESTS ===")
+	_targeting_tests()
+	print("\n=== PROJECTILE MODIFIER TESTS ===")
+	_modifier_tests()
+
 	print("\n========== DUEL RULES TEST SUMMARY ==========")
 	print("Total checks: ", checks)
 	print("Passed: ", checks - failures)
@@ -141,7 +156,7 @@ func _initialize() -> void:
 	quit(0 if failures == 0 else 1)
 
 func fresh() -> RefCounted:
-	var m = Match.new(0,42)
+	var m = Match.new(board, 0,42)
 	m.ai_enabled = false
 	return m
 
@@ -202,7 +217,7 @@ func _strategy_test() -> void:
 	var start_checks := checks
 	var start_failure := failures
 	
-	var m = Match.new(0,42)
+	var m = Match.new(board, 0,42)
 	m.buy_research(0,"army")
 	for index in range(3): m.send_troop(0,"hulk")
 	for index in range(4): m.send_troop(0,"sapper")
@@ -231,7 +246,7 @@ func _difficulty_tests() -> void:
 	
 	check(Rules.DIFFICULTIES.size() == 5, "five opponent difficulties")
 	for mode in range(5):
-		var m = Match.new(mode,42)
+		var m = Match.new(board, mode,42)
 		m.ai_enabled = false
 		check(m.difficulty == mode and m.ai.difficulty == mode, "all five ranks survive model/brain initialization")
 		check(m.players[0].money == 500 and m.players[1].money == 500 and m.players[0].health == m.players[1].health, "rank never changes starting money or health")
@@ -268,7 +283,7 @@ func _decision_seed(roll: int, index: int = 0, choices: int = 1) -> int:
 	return -1
 
 func _ai_match(seed_value: int, own_count: int, mode: int = 0) -> RefCounted:
-	var m = Match.new(mode, seed_value)
+	var m = Match.new(board, mode, seed_value)
 	m.players[1].money = 9999
 	m.buy_tower(0, "sentry", Vector2i(-1, 1))
 	for index in range(own_count):
@@ -455,3 +470,180 @@ func print_test_summary(test_name: String, start_checks: int, start_failures: in
 	var total := checks - start_checks
 	var failed := failures - start_failures
 	print("%s: %d/%d passed | %d failed" % [test_name, total - failed, total, failed])
+
+# --- Board (level/board.gd) -------------------------------------------------
+# Black-box: equivalence classes of cells (own pad / enemy pad / lane / ground /
+# off the map) and the boundaries between them, plus a regression check that
+# the painted level allows exactly the cells the old hard-coded rule did.
+
+func _old_build_owner(cell: Vector2i) -> int:
+	if absi(cell.x) > 7 or absi(cell.y) > 3 or cell.y == 0 or cell.x == 0: return -1
+	return 0 if cell.x < 0 else 1
+
+func _board_tests() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	var cases := {
+		Vector2i(-3, 1): 0, Vector2i(3, -2): 1, # own / enemy pad
+		Vector2i(-3, 0): -1, Vector2i(0, 2): -1, # lane / centre ground
+		Vector2i(-9, 2): -1, Vector2i(-20, 0): -1, # border ground / off the map
+		Vector2i(-1, 1): 0, Vector2i(0, 1): -1, Vector2i(1, 1): 1, # centre boundary
+		Vector2i(-7, 3): 0, Vector2i(-8, 3): -1, Vector2i(-7, 4): -1, # outer boundaries
+		Vector2i(-7, -3): 0, Vector2i(-7, -4): -1, Vector2i(-2, 1): 0, Vector2i(-2, -1): 0,
+	}
+	for cell in cases:
+		check(board.pad_owner(cell) == cases[cell], "pad owner of %s is %d" % [cell, cases[cell]])
+	var same := true
+	for x in range(-11, 12):
+		for y in range(-6, 7):
+			same = same and board.pad_owner(Vector2i(x, y)) == _old_build_owner(Vector2i(x, y))
+	check(same, "painted pads match the old hard-coded build rule cell for cell")
+	var pads: Array[Vector2i] = board.pad_cells(1)
+	check(board.pad_cells(0).size() == 42 and pads.size() == 42, "each side has 42 pads")
+	var sorted := true
+	for i in range(1, pads.size()):
+		sorted = sorted and (pads[i - 1].x < pads[i].x or (pads[i - 1].x == pads[i].x and pads[i - 1].y < pads[i].y))
+	check(sorted and pads[0] == Vector2i(1, -3), "AI pads come sorted by x then z")
+	var round_trip := true
+	for cell in board.pad_cells(0) + pads + board.lane(0):
+		round_trip = round_trip and board.world_to_cell(board.cell_to_world(cell)) == cell
+	check(round_trip, "cell -> world -> cell round-trips for every used cell")
+	check(board.cell_to_world(Vector2i(-3, 1)) == Vector3(-6, 0, 2), "cells keep the original 2-unit spacing")
+	check(board.world_to_cell(Vector3(-1.0, 0, 0)) == Vector2i(0, 0) and board.world_to_cell(Vector3(-1.001, 0, 0)) == Vector2i(-1, 0), "cell borders sit halfway between centres")
+	check(board.world_to_cell(Vector3(0.999, 5, 0.999)) == Vector2i(0, 0) and board.world_to_cell(Vector3(1.0, 0, 1.0)) == Vector2i(1, 1), "height is ignored and the upper border belongs to the next cell")
+	var lane: Array[Vector2i] = board.lane(0)
+	check(lane.front() == board.base_cells[0] and lane.back() == board.base_cells[1], "lane runs from own base to enemy base")
+	var connected := true
+	for i in range(1, lane.size()):
+		var step := lane[i] - lane[i - 1]
+		connected = connected and absi(step.x) + absi(step.y) == 1
+		if i < lane.size() - 1: connected = connected and board.is_lane(lane[i])
+	check(connected, "lane is a connected path of lane tiles")
+	var reversed := lane.duplicate()
+	reversed.reverse()
+	check(board.lane(1) == reversed, "the AI walks the same lane in reverse")
+	check(board.base_position(0) == Vector3(-18, 0, 0) and board.base_position(1) == Vector3(18, 0, 0), "bases stand where the scene's bases are")
+	check(board.spawn_location(0) == Vector3(-16, 0, 0) and board.spawn_location(1) == Vector3(16, 0, 0), "troops still appear one cell out from their base")
+	check(board.spawn_location(0, 0.9) == Vector3(-16, 0, 0.9) and board.spawn_location(1, 0.9) == Vector3(16, 0, -0.9), "formation offsets are sideways to the walking direction")
+	var forward := true
+	var previous := -INF
+	for x in range(-16, 17):
+		var here: Vector3 = Vector3(x, 0.5, 0.9)
+		var along: float = board.distance_along(0, here)
+		forward = forward and along > previous and board.distance_along(0, board.next_location(0, here, 0.9)) > along
+		previous = along
+	check(forward, "distance along the lane grows and next_location always leads forward")
+	check(is_equal_approx(board.distance_along(0, Vector3(-16, 0, 0)), 2.0) and is_equal_approx(board.distance_along(1, Vector3(-16, 0, 0)), 34.0), "distance along is measured from each side's own base")
+	check(board.next_location(0, board.base_position(1)) == board.base_position(1), "at the enemy base the next location is the base itself")
+	print_test_summary("BOARD", start_checks, start_failures)
+
+# --- DuelMatch.apply_hit (what a projectile does when it lands) ---------------
+# Decision table over the shot's stats: plain / splash / slow, plus the cases
+# where a hit must not count.
+
+## A ProjectileStats as `tower` would fire it; `extra` overrides fields by name.
+func _hit(m: RefCounted, tower: Dictionary, extra: Dictionary = {}) -> Resource:
+	var shot := ProjectileStats.new()
+	shot.tower_id = tower.id
+	shot.side = tower.side
+	shot.damage = m.tower_damage(tower)
+	for field in extra: shot.set(field, extra[field])
+	return shot
+
+func _projectile_hit_tests() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	var m = fresh()
+	m.buy_tower(0, "sentry", Vector2i(-2, 1))
+	var tower: Dictionary = m.towers[0]
+	m._spawn(1, "hulk")
+	var target: Dictionary = m.troops[0]
+	check(not m.apply_hit(target.id, _hit(m, tower)), "hits do not count during preparation")
+	m.skip_prep()
+	check(not m.apply_hit(999, _hit(m, tower)), "a hit on a troop that is gone does not count")
+	var hp: float = target.hp
+	m._spawn(1, "soldier")
+	var bystander: Dictionary = m.troops[1]
+	bystander.position = target.position + Vector3(0, 0, 0.9)
+	var bystander_hp: float = bystander.hp
+	check(m.apply_hit(target.id, _hit(m, tower)), "a plain hit counts in battle")
+	check(target.hp == hp - 12.0 and bystander.hp == bystander_hp, "a plain hit damages only the troop it touched")
+	check(tower.damage_done == 12.0 and target.slow == 0.0, "the firing tower is credited and nothing is slowed")
+	m.buy_research(0, "fortify")
+	check(is_equal_approx(m.tower_damage(tower), 13.2), "tower damage includes Fortify research")
+	hp = target.hp
+	check(m.apply_hit(target.id, _hit(m, tower, {"slow": 0.45, "slow_time": 2.0})) and target.slow == 2.0 and is_equal_approx(target.slow_factor, 0.55), "a frost payload slows its target")
+	check(is_equal_approx(target.hp, hp - 13.2) and bystander.hp == bystander_hp, "a slowing hit is still single-target")
+	m._spawn(1, "soldier")
+	var far: Dictionary = m.troops[2]
+	far.position = target.position + Vector3(2.5, 0, 0)
+	m._spawn(0, "soldier")
+	var friend: Dictionary = m.troops[3]
+	friend.position = target.position + Vector3(0.5, 0, 0)
+	hp = target.hp
+	var far_hp: float = far.hp
+	var friend_hp: float = friend.hp
+	m.events.clear()
+	check(m.apply_hit(target.id, _hit(m, tower, {"splash_radius": 2.0})), "a splash payload counts")
+	check(target.hp < hp and bystander.hp < bystander_hp, "splash damages enemy troops within the radius")
+	check(far.hp == far_hp and friend.hp == friend_hp, "splash spares troops outside the radius and friendly troops")
+	var exploded := false
+	for event in m.events: exploded = exploded or event.type == "explosion"
+	check(exploded, "splash hits announce an explosion effect")
+	var kills: int = m.players[0].kills
+	var money: float = m.players[0].money
+	check(m.apply_hit(bystander.id, _hit(m, tower, {"damage": 999.0})) and m.get_troop(bystander.id).is_empty(), "a lethal hit removes the troop")
+	check(tower.kills == 1 and m.players[0].kills == kills + 1 and m.players[0].money == money + Rules.TROOPS.soldier.bounty, "lethal hits credit the tower kill and the bounty")
+	hp = target.hp
+	var shot := _hit(m, tower)
+	m.sell_tower(0, tower.id)
+	check(m.apply_hit(target.id, shot) and target.hp < hp, "a projectile still lands after its tower is sold")
+	m.phase = "ended"
+	check(not m.apply_hit(target.id, shot), "hits do not count after the match ends")
+	print_test_summary("PROJECTILE HITS", start_checks, start_failures)
+
+# --- DuelMatch.target_score (which enemy a tower shoots) ----------------------
+
+func _targeting_tests() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	var m = fresh()
+	m.buy_tower(0, "sentry", Vector2i(-2, 1))
+	var tower: Dictionary = m.towers[0]
+	m._spawn(1, "hulk")
+	m._spawn(1, "runner")
+	var hulk: Dictionary = m.troops[0]
+	var runner: Dictionary = m.troops[1]
+	hulk.position = Vector3(-1, 0.5, 0)
+	runner.position = Vector3(-12, 0.5, 0)
+	check(m.target_score(tower, runner) > m.target_score(tower, hulk), "First prefers the enemy furthest along its lane")
+	m.cycle_target(0, tower.id)
+	check(tower.target == "Strongest" and m.target_score(tower, hulk) > m.target_score(tower, runner), "Strongest prefers the enemy with most HP")
+	m.cycle_target(0, tower.id)
+	check(tower.target == "Nearest" and m.target_score(tower, hulk) > m.target_score(tower, runner), "Nearest prefers the closest enemy")
+	print_test_summary("TARGETING", start_checks, start_failures)
+
+# --- Projectile modifiers (command pattern) ----------------------------------
+
+func _modifier_tests() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	var Factory = load("res://scenes/projectile/modifier_factory.gd")
+	check(Factory.for_tower(Rules.TOWERS.sentry).is_empty() and Factory.for_tower(Rules.TOWERS.sniper).is_empty(), "plain towers carry no modifiers")
+	check(Factory.for_tower(Rules.TOWERS.cannon).size() == 1 and Factory.for_tower(Rules.TOWERS.frost).size() == 1, "cannon and frost each carry one modifier")
+	var shot := ProjectileStats.new()
+	for modifier in Factory.for_tower(Rules.TOWERS.cannon): modifier.apply(shot)
+	check(shot.splash_radius == Rules.TOWERS.cannon.splash and shot.slow == 0.0, "the splash modifier sets the splash radius only")
+	shot = ProjectileStats.new()
+	for modifier in Factory.for_tower(Rules.TOWERS.frost): modifier.apply(shot)
+	check(shot.slow == Rules.TOWERS.frost.slow and shot.slow_time == 2.0 and shot.splash_radius == 0.0, "the slow modifier sets the slow amount and duration only")
+	# Each projectile carries its own stats (Local To Scene), so modifying one
+	# shot never changes another, nor the scene file's defaults.
+	var ProjectileScene = load("res://scenes/projectile/projectile.tscn")
+	var first = ProjectileScene.instantiate()
+	var second = ProjectileScene.instantiate()
+	for modifier in Factory.for_tower(Rules.TOWERS.cannon): modifier.apply(first.stats)
+	check(first.stats != second.stats and second.stats.splash_radius == 0.0, "each projectile instance has its own stats copy")
+	first.free()
+	second.free()
+	print_test_summary("PROJECTILE MODIFIERS", start_checks, start_failures)
