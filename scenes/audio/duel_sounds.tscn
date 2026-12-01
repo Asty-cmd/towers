@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/audio/duel_sounds.gd" id="duel_sounds"]
+[ext_resource type="AudioStream" path="res://scenes/audio/clips/buy_tower.wav" id="buy_tower"]
+[ext_resource type="AudioStream" path="res://scenes/audio/clips/send_troop.wav" id="send_troop"]
+[ext_resource type="AudioStream" path="res://scenes/audio/clips/match_end.wav" id="match_end"]
+[ext_resource type="AudioStream" path="res://scenes/audio/clips/invalid_order.wav" id="invalid_order"]
+[ext_resource type="AudioStream" path="res://scenes/audio/clips/tower_attack.wav" id="tower_attack"]
+[ext_resource type="AudioStream" path="res://scenes/audio/clips/troop_attack.wav" id="troop_attack"]
+
+[node name="DuelSounds" type="Node"]
+script = ExtResource("duel_sounds")
+
+[node name="Cues" type="Node" parent="."]
+
+[node name="BuyTower" type="AudioStreamPlayer" parent="Cues"]
+stream = ExtResource("buy_tower")
+volume_db = -20.0
+
+[node name="SendTroop" type="AudioStreamPlayer" parent="Cues"]
+stream = ExtResource("send_troop")
+volume_db = -20.0
+
+[node name="MatchEnd" type="AudioStreamPlayer" parent="Cues"]
+stream = ExtResource("match_end")
+volume_db = -20.0
+
+[node name="InvalidOrder" type="AudioStreamPlayer" parent="Cues"]
+stream = ExtResource("invalid_order")
+volume_db = -20.0
+
+[node name="Attacks" type="Node" parent="."]
+
+[node name="Tower" type="AudioStreamPlayer" parent="Attacks"]
+stream = ExtResource("tower_attack")
+volume_db = -23.0
+max_polyphony = 8
+
+[node name="Cannon" type="AudioStreamPlayer" parent="Attacks"]
+stream = ExtResource("tower_attack")
+volume_db = -23.0
+max_polyphony = 8
+pitch_scale = 0.85
+
+[node name="Troop" type="AudioStreamPlayer" parent="Attacks"]
+stream = ExtResource("troop_attack")
+volume_db = -23.0
+max_polyphony = 8
+
+[node name="Hulk" type="AudioStreamPlayer" parent="Attacks"]
+stream = ExtResource("troop_attack")
+volume_db = -23.0
+max_polyphony = 8
+pitch_scale = 0.85
+
+[node name="AttackCooldown" type="Timer" parent="."]
+wait_time = 0.045
+one_shot = true

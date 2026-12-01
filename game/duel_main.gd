@@ -4,6 +4,8 @@ const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
 const TowerScene = preload("res://scenes/tower/tower.tscn")
 const Effects = preload("res://game/battle_effects.gd")
+const Hud = preload("res://scenes/ui/hud/duel_hud.gd")
+const DuelSounds = preload("res://scenes/audio/duel_sounds.gd")
 
 var match_model: RefCounted
 var playing := false
@@ -23,20 +25,14 @@ var profile := {"wins": 0, "losses": 0, "draws": 0, "elo": Rules.STARTING_ELO, "
 var save_path := "user://frontline_duel_profile.json"
 var result_saved := false
 var ui_timer := 0.0
-var sound_enabled := true
-var tone_player: AudioStreamPlayer
-var attack_voices: Array[AudioStreamPlayer] = []
-var attack_tones: Dictionary = {}
-var _attack_voice_index := 0
-var _attack_sound_timer := 0.0
 var preview: MeshInstance3D
 var range_ring: MeshInstance3D
 var grid: Node3D
 var effects: Node3D
 ## Parent for tower projectiles in flight; cleared when a match restarts.
 var projectiles: Node3D
-var tones: Dictionary = {}
-@onready var hud: Control = $CanvasLayer/HUD
+@onready var hud: Hud = $CanvasLayer/HUD
+@onready var sounds: DuelSounds = $DuelSounds
 @onready var camera: Camera3D = $Camera3D
 ## The level (level/board.gd on a GridMap). Swap the Board node in main.tscn
 ## for another painted level and the rules, AI and troop paths follow it.
@@ -103,19 +99,6 @@ func _setup_arena() -> void:
 	projectiles = Node3D.new()
 	projectiles.name = "Projectiles"
 	add_child(projectiles)
-	tone_player = AudioStreamPlayer.new()
-	tone_player.volume_db = -20
-	add_child(tone_player)
-
-	if DisplayServer.get_name() != "headless":
-		for event in ["buy", "send", "end", "error"]:
-			tones[event] = _make_tone({"buy": 440.0, "send": 280.0, "end": 660.0, "error": 110.0}[event])
-	attack_tones = {"tower": _make_attack_tone(210.0, 0.16, 0.28), "troop": _make_attack_tone(480.0, 0.09, 0.12)}
-	for i in range(8):
-		var voice := AudioStreamPlayer.new()
-		voice.volume_db = -23.0
-		add_child(voice)
-		attack_voices.append(voice)
 
 func _apply_base_materials(parent: Node, color: Color) -> void:
 	for child in parent.get_children():
@@ -126,10 +109,7 @@ func _apply_base_materials(parent: Node, color: Color) -> void:
 func start_match(options: Dictionary = {}) -> void:
 	if not playing or match_model == null or match_model.phase == "ended":
 		difficulty = clampi(int(options.get("difficulty", 0)), 0, Rules.DIFFICULTIES.size() - 1)
-	for voice in attack_voices:
-		voice.stop()
-		voice.stream_paused = false
-	_attack_sound_timer = 0.0
+	sounds.reset_attacks()
 	for actor in tower_nodes.values(): actor.queue_free()
 	tower_nodes.clear()
 	if match_model != null: match_model.clear_troops()
@@ -147,13 +127,11 @@ func start_match(options: Dictionary = {}) -> void:
 	inspected_type = ""
 	inspected.clear()
 	hud.hide_menu()
-	hud.set_paused(false)
 	hud.notify_message("25 seconds to prepare. Buy towers and deploy troops for the opening push.")
 	_update_hud()
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(hud) or match_model == null: return
-	_attack_sound_timer = maxf(0.0, _attack_sound_timer - delta)
 	var running: bool = playing and not paused and match_model.phase != "ended"
 	# Towers and projectiles run on their own clocks; this keeps them in step
 	# with the game speed and frozen while paused.
@@ -181,7 +159,8 @@ func _consume_events() -> void:
 			hud.notify_message(str(event.get("text", "")))
 		else:
 			effects.consume(event)
-			if event.type == "shot": _sound_attack(event)
+			if event.type == "shot":
+				_play_attack(str(event.get("source_type", "")), str(event.get("kind", "")))
 	match_model.events.clear()
 
 ## Creates and removes tower scenes as the match adds and removes towers
@@ -205,7 +184,10 @@ func _sync_actors() -> void:
 			if id == selected: selected = -1
 
 func _on_tower_fired(tower: Dictionary) -> void:
-	_sound_attack({"type": "shot", "source_type": "tower", "kind": tower.get("kind", ""), "side": tower.get("side", 0)})
+	_play_attack("tower", str(tower.get("kind", "")))
+
+func _play_attack(source: String, kind: String = "") -> bool:
+	return playing and not paused and not hud.is_menu_open() and sounds.play_attack(source, kind)
 
 func _choose_build() -> void:
 	if not _can_command() or match_model.is_sudden_death(): return
@@ -219,9 +201,9 @@ func place_tower(cell: Vector2i) -> bool:
 	if not _can_command() or match_model.is_sudden_death(): return false
 	if not match_model.buy_tower(0, tower_kind, cell):
 		hud.notify_message("Cannot build here: check your territory, the route, occupancy and funds.", Color("efb3a9"))
-		_play("error")
+		sounds.play(^"InvalidOrder")
 		return false
-	_play("buy")
+	sounds.play(^"BuyTower")
 	if match_model.players[0].money < Rules.TOWERS[tower_kind].cost: placing_tower = false
 	_sync_actors()
 	_update_hud()
@@ -230,15 +212,15 @@ func place_tower(cell: Vector2i) -> bool:
 func _send() -> void:
 	if not _can_command(): return
 	if match_model.send_troop(0, troop_kind):
-		_play("send")
+		sounds.play(^"SendTroop")
 		_sync_actors()
 	else:
 		hud.notify_message("Order unavailable. Check funds and deployment capacity.", Color("efb3a9"))
-		_play("error")
+		sounds.play(^"InvalidOrder")
 	_update_hud()
 
 func _can_command() -> bool:
-	return playing and not paused and not hud.menu_layer.visible and match_model.phase != "ended"
+	return playing and not paused and not hud.is_menu_open() and match_model.phase != "ended"
 
 func _action(command: String, payload: Variant = null) -> void:
 	match command:
@@ -266,13 +248,10 @@ func _action(command: String, payload: Variant = null) -> void:
 			if _can_command(): match_model.skip_prep()
 		"speed": speed = speed % 3 + 1
 		"sound":
-			sound_enabled = not sound_enabled
-			if not sound_enabled:
-				tone_player.stop()
-				for voice in attack_voices: voice.stop()
+			sounds.enabled = not sounds.enabled
 		"pause": _set_pause(not paused)
 		"resume":
-			if hud.menu_layer.visible:
+			if hud.is_menu_open():
 				hud.hide_menu()
 				_set_pause(menu_previous_pause)
 			else: _set_pause(false)
@@ -280,8 +259,7 @@ func _action(command: String, payload: Variant = null) -> void:
 		"menu":
 			menu_previous_pause = paused
 			paused = true
-			for voice in attack_voices: voice.stream_paused = true
-			hud.set_paused(true)
+			sounds.set_attacks_paused(true)
 			hud.show_menu(profile, playing and match_model.phase != "ended")
 			_update_inspection()
 	_update_hud()
@@ -289,13 +267,12 @@ func _action(command: String, payload: Variant = null) -> void:
 func _set_pause(value: bool) -> void:
 	if not playing or match_model.phase == "ended": return
 	paused = value
-	for voice in attack_voices: voice.stream_paused = value
-	hud.set_paused(value)
+	sounds.set_attacks_paused(value)
 	_update_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not playing or match_model.phase == "ended" or hud.help_layer.visible: return
-	if hud.menu_layer.visible:
+	if not playing or match_model.phase == "ended" or hud.is_help_open(): return
+	if hud.is_menu_open():
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 			_action("resume")
 		return
@@ -412,7 +389,7 @@ func _select_at(mouse: Vector2) -> void:
 
 func _update_inspection(mouse: Vector2 = Vector2(-1, -1)) -> void:
 	if mouse == Vector2(-1, -1): mouse = get_viewport().get_mouse_position()
-	if not playing or hud.menu_layer.visible or hud.help_layer.visible or match_model.phase == "ended":
+	if not playing or hud.is_menu_open() or hud.is_help_open() or match_model.phase == "ended":
 		inspected = {}
 		hud.show_inspection({}, mouse)
 		return
@@ -449,7 +426,7 @@ func _update_hud() -> void:
 	var own_towers := 0
 	for tower in match_model.towers:
 		if tower.side == 0: own_towers += 1
-	hud.update_state({"money": player.money, "ai_money": enemy.money, "health": player.health, "max_health": player.max_health, "enemy_health": enemy.health, "enemy_max_health": enemy.max_health, "income": player.income, "phase": match_model.phase, "sudden_death": match_model.is_sudden_death(), "prep_remaining": match_model.prep_remaining, "elapsed": match_model.elapsed, "units": match_model.troop_counts(0), "ai_units": match_model.troop_counts(1), "towers": own_towers, "ai_towers": match_model.towers.size() - own_towers, "selected": _entity_info(match_model.get_tower(selected), "tower"), "inspected": _find_inspected_target(), "building": tower_kind if placing_tower else "", "tower_kind": tower_kind, "troop_kind": troop_kind, "paused": paused, "speed": speed, "difficulty": difficulty, "stats": profile, "winner": match_model.winner, "research": match_model.research[0], "ai_status": match_model.get("ai_status"), "sound": sound_enabled})
+	hud.update_state({"money": player.money, "ai_money": enemy.money, "health": player.health, "max_health": player.max_health, "enemy_health": enemy.health, "enemy_max_health": enemy.max_health, "income": player.income, "phase": match_model.phase, "sudden_death": match_model.is_sudden_death(), "prep_remaining": match_model.prep_remaining, "elapsed": match_model.elapsed, "units": match_model.troop_counts(0), "ai_units": match_model.troop_counts(1), "towers": own_towers, "ai_towers": match_model.towers.size() - own_towers, "selected": _entity_info(match_model.get_tower(selected), "tower"), "inspected": _find_inspected_target(), "building": tower_kind if placing_tower else "", "tower_kind": tower_kind, "troop_kind": troop_kind, "paused": paused, "speed": speed, "difficulty": difficulty, "stats": profile, "winner": match_model.winner, "research": match_model.research[0], "ai_status": match_model.get("ai_status"), "sound": sounds.enabled})
 
 func _finish_match() -> void:
 	if result_saved: return
@@ -467,7 +444,7 @@ func _finish_match() -> void:
 	profile.elo = Rules.elo_after_result(profile.elo, difficulty, actual)
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file: file.store_string(JSON.stringify(profile))
-	_play("end")
+	sounds.play(^"MatchEnd")
 	hud.show_result(result, {"elapsed": match_model.elapsed, "health": match_model.players[0].health, "enemy_health": match_model.players[1].health, "kills": match_model.players[0].kills, "deployed": match_model.players[0].sent, "elo": profile.elo, "stats": profile})
 	_update_hud()
 
@@ -500,63 +477,3 @@ func _box(size: Vector3, pos: Vector3, color: Color, parent: Node3D = self) -> M
 	instance.material_override = _material(color)
 	parent.add_child(instance)
 	return instance
-
-func _make_tone(frequency: float) -> AudioStreamWAV:
-	var bytes := PackedByteArray()
-	bytes.resize(4410)
-	for i in range(2205):
-		var sample := int(sin(TAU * frequency * i / 22050.0) * 6000 * (1.0 - float(i) / 2205))
-		bytes.encode_u16(i * 2, sample & 65535)
-	var stream := AudioStreamWAV.new()
-	stream.mix_rate = 22050
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.data = bytes
-	return stream
-
-func _play(event: String) -> void:
-	if sound_enabled and tones.has(event):
-		tone_player.stream = tones[event]
-		tone_player.play()
-
-func _make_attack_tone(frequency: float, duration: float, noise_mix: float) -> AudioStreamWAV:
-	var count := int(22050 * duration)
-	var bytes := PackedByteArray()
-	bytes.resize(count * 2)
-	var phase := 0.0
-	var random := RandomNumberGenerator.new()
-	random.seed = 180
-	for i in range(count):
-		var progress := float(i) / count
-		phase += TAU * lerpf(frequency, frequency * 0.28, progress) / 22050.0
-		var attack := minf(1.0, float(i) / 90.0)
-		var envelope := attack * pow(1.0 - progress, 2.0)
-		var sample := (sin(phase) * (1.0 - noise_mix) + random.randf_range(-1, 1) * noise_mix) * envelope
-		bytes.encode_u16(i * 2, int(sample * 14000) & 65535)
-	var stream := AudioStreamWAV.new()
-	stream.mix_rate = 22050
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.data = bytes
-	return stream
-
-func _sound_attack(event: Dictionary) -> bool:
-	var source: String = event.get("source_type", "")
-	if source not in ["tower", "troop"] or not sound_enabled or not playing or paused or hud.menu_layer.visible:
-		return false
-	if _attack_sound_timer > 0 or attack_voices.is_empty(): return false
-	# Keep a busy battle audible without layering dozens of simultaneous hits.
-	_attack_sound_timer = 0.045
-	var voice := attack_voices[_attack_voice_index]
-	_attack_voice_index = (_attack_voice_index + 1) % attack_voices.size()
-	voice.stop()
-	voice.stream = attack_tones[source]
-	voice.pitch_scale = 0.85 if event.get("kind", "") in ["cannon", "hulk"] else 1.0
-	if DisplayServer.get_name() != "headless": voice.play()
-	return true
-
-func _exit_tree() -> void:
-	if is_instance_valid(tone_player):
-		tone_player.stop()
-		tone_player.stream = null
-	for voice in attack_voices:
-		voice.stop()
-		voice.stream = null

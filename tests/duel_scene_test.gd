@@ -31,36 +31,36 @@ func run_checks() -> void:
 	root.add_child(game)
 	await process_frame
 	game.set_process(false)
-	game.sound_enabled = false
+	game.sounds.enabled = false
 	game.save_path = "res://tests/.validation_profile.json"
 	game.profile = {"wins": 0, "losses": 0, "draws": 0, "elo": 200, "matches": 0}
 	check(game.has_node("MockBase") and game.has_node("EnemyBase/MockBase2"), "Original bases retained")
-	check(game.has_node("CanvasLayer/HUD/BuyTowerButton"), "Original purchase UI retained")
-	check(game.hud.menu_layer.visible and not game.playing, "Menu starts with frozen arena")
-	check(game.hud.sound_button.is_visible_in_tree(), "Sound control visible in menu")
-	check(not game.hud.difficulty_picker.disabled, "Difficulty can be chosen before starting")
+	check(game.has_node("CanvasLayer/HUD/PurchaseControls/BuyTowerButton"), "Original purchase UI retained")
+	check(game.hud.menu.visible and not game.playing, "Menu starts with frozen arena")
+	check(game.hud.menu.sound_button.is_visible_in_tree(), "Sound control visible in menu")
+	check(not game.hud.menu.difficulty_picker.disabled, "Difficulty can be chosen before starting")
 	game._update_hud()
 	game.hud.show_menu(game.profile)
-	check(game.hud.difficulty_picker.item_count == 5, "Five rated difficulty choices are available")
-	check(game.hud.difficulty_picker.selected == 0, "New menu defaults to200 ELO opponent")
+	check(game.hud.menu.difficulty_picker.item_count == 5, "Five rated difficulty choices are available")
+	check(game.hud.menu.difficulty_picker.selected == 0, "New menu defaults to200 ELO opponent")
 	for rank in range(5):
-		var title: String = game.hud.difficulty_picker.get_item_text(rank)
+		var title: String = game.hud.menu.difficulty_picker.get_item_text(rank)
 		check(title.contains(game.Rules.DIFFICULTIES[rank]) and title.contains(str(200 * (rank + 1))) and title.contains("ELO"), "Difficulty name shows opponent ELO")
-		game.hud.difficulty_picker.select(rank)
-		game.hud.difficulty_picker.item_selected.emit(rank)
+		game.hud.menu.difficulty_picker.select(rank)
+		game.hud.menu.difficulty_picker.item_selected.emit(rank)
 		check_preview(game, rank)
-	game.hud.difficulty_picker.select(0)
-	game.hud.difficulty_picker.item_selected.emit(0)
+	game.hud.menu.difficulty_picker.select(0)
+	game.hud.menu.difficulty_picker.item_selected.emit(0)
 	game.hud.action.emit("start", {"difficulty": 0})
 	game.match_model.ai_enabled = false
 	check(game.playing and game.match_model.phase == "prep", "Menu starts preparation")
 	check(game.match_model.players[0].money == 500, "Original starting funds retained")
-	check(not game.hud.sound_button.is_visible_in_tree(), "Sound control hidden from game page")
-	check(game.hud.menu_layer.is_ancestor_of(game.hud.sound_button), "Sound button belongs to menu")
-	check(game.hud.menu_button.text == "☰", "Menu uses hamburger icon")
+	check(not game.hud.menu.sound_button.is_visible_in_tree(), "Sound control hidden from game page")
+	check(game.hud.menu.is_ancestor_of(game.hud.menu.sound_button), "Sound button belongs to menu")
+	check(game.hud.header.menu_button.text == "☰", "Menu uses hamburger icon")
 	check(not _has_visible_button(game.hud, "?"), "No help button on game page")
 	check(not _has_visible_button(game.hud, "How to play"), "How to play belongs only to menu")
-	game.hud.buy_button.pressed.emit()
+	game.hud.purchase_controls.buy_button.pressed.emit()
 	check(game.placing_tower, "Buy Tower enters placement")
 	check(not game.place_tower(Vector2i(2, 1)), "Enemy territory rejected")
 	check(not game.place_tower(Vector2i(-2, 0)), "Route remains clear")
@@ -70,9 +70,9 @@ func run_checks() -> void:
 	check(not game.place_tower(Vector2i(-3, 1)), "Occupancy enforced")
 	game.hud.action.emit("cancel", null)
 	check(not game.placing_tower, "Cancel exits placement")
-	game.hud.send_button.pressed.emit()
-	game.hud.send_button.pressed.emit()
-	game.hud.send_button.pressed.emit()
+	game.hud.purchase_controls.send_button.pressed.emit()
+	game.hud.purchase_controls.send_button.pressed.emit()
+	game.hud.purchase_controls.send_button.pressed.emit()
 	check(game.match_model.players[0].money == 420, "Each send press charges exactly one troop")
 	var on_lane: Array = game.match_model.troops.filter(func(troop: Node) -> bool: return troop.is_on_lane() and troop.visible)
 	check(game.match_model.troop_counts(0) == 3 and on_lane.size() == 1, "Rapid repeated sends: one troop takes the spawn cell, the rest queue at the base")
@@ -86,9 +86,9 @@ func run_checks() -> void:
 	check(not _has_text(game.hud, "troops queued") and not _has_text(game.hud, "One troop per press · No cooldown"), "Unnecessary send-button helper text removed")
 	for kind in game.Rules.TOWERS:
 		game._action("tower_kind", kind)
-		check(game.hud.tip_label.text == game.Rules.TOWERS[kind].description, "Build selection shows tower description: " + kind)
+		check(game.hud.purchase_controls.tip_label.text == game.Rules.TOWERS[kind].description, "Build selection shows tower description: " + kind)
 	game._action("buy")
-	check(game.hud.tip_label.text == game.Rules.TOWERS[game.tower_kind].description, "Placement mode keeps chosen tower description")
+	check(game.hud.purchase_controls.tip_label.text == game.Rules.TOWERS[game.tower_kind].description, "Placement mode keeps chosen tower description")
 	game._action("cancel")
 	var troop_types := ["soldier", "runner", "hulk", "sapper", "ranger"]
 	for index in range(5):
@@ -107,7 +107,7 @@ func run_checks() -> void:
 	check(game.match_model.get_tower(game.selected).level == 2, "Upgrade from HUD action")
 	game._action("research", "fortify")
 	game._update_hud()
-	check(not game.hud.player_bar.show_percentage and not game.hud.enemy_bar.show_percentage, "Base bars hide percentage text")
+	check(not game.hud.header.player_bar.show_percentage and not game.hud.header.enemy_bar.show_percentage, "Base bars hide percentage text")
 	check(_has_text(game.hud, "500 / 500"), "Base health displayed as remaining and maximum HP")
 	game._set_pause(true)
 	game._update_hud()
@@ -115,8 +115,8 @@ func run_checks() -> void:
 	var money: float = game.match_model.players[0].money
 	game._process(0.05)
 	check(game.match_model.elapsed == time and game.match_model.players[0].money == money, "Pause freezes world and income")
-	check(not game.hud.menu_layer.visible and not game.hud.help_layer.visible, "Pause opens no menu or help overlay")
-	check(game.hud.pause_button.text.contains("▶"), "Pause icon becomes play triangle")
+	check(not game.hud.menu.visible and not game.hud.help_overlay.visible, "Pause opens no menu or help overlay")
+	check(game.hud.header.pause_button.text.contains("▶"), "Pause icon becomes play triangle")
 	var tower: Dictionary = game.match_model.towers[0]
 	var tower_mouse: Vector2 = game.camera.unproject_position(tower.position)
 	var info: Dictionary = game.get_inspection_at(tower_mouse)
@@ -126,13 +126,13 @@ func run_checks() -> void:
 	check(not game.inspected.is_empty() and game.match_model.elapsed == time, "Paused hover inspection changes without advancing battle")
 	game._action("cancel")
 	game._update_hud()
-	var left_title: String = game.hud.detail_label.text
-	var left_stats: String = game.hud.detail_stats.text
-	var left_description: String = game.hud.tip_label.text
+	var left_title: String = game.hud.purchase_controls.detail_label.text
+	var left_stats: String = game.hud.purchase_controls.detail_stats.text
+	var left_description: String = game.hud.purchase_controls.tip_label.text
 	game._update_inspection(tower_mouse)
 	game._update_hud()
-	check(game.hud.inspection_panel.visible, "Tower hover still shows the popup")
-	check(game.hud.detail_label.text == left_title and game.hud.detail_stats.text == left_stats and game.hud.tip_label.text == left_description, "Tower hover does not replace build-selection text")
+	check(game.hud.inspection.visible, "Tower hover still shows the popup")
+	check(game.hud.purchase_controls.detail_label.text == left_title and game.hud.purchase_controls.detail_stats.text == left_stats and game.hud.purchase_controls.tip_label.text == left_description, "Tower hover does not replace build-selection text")
 	game.match_model.buy_research(1, "army")
 	game.match_model._spawn(1, "ranger")
 	var enemy: Node3D = game.match_model.troops[-1]
@@ -147,7 +147,7 @@ func run_checks() -> void:
 	game._update_inspection(enemy_mouse)
 	game._update_hud()
 	check(game.inspected.get("id") == enemy.id, "Hover moves between units while paused")
-	check(game.hud.inspection_panel.visible and game.hud.detail_label.text == left_title and game.hud.detail_stats.text == left_stats, "Troop hover is popup-only and preserves tower text")
+	check(game.hud.inspection.visible and game.hud.purchase_controls.detail_label.text == left_title and game.hud.purchase_controls.detail_stats.text == left_stats, "Troop hover is popup-only and preserves tower text")
 	check(game.match_model.elapsed == time, "Inspecting enemy leaves simulation frozen")
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
@@ -157,7 +157,7 @@ func run_checks() -> void:
 	check(game.inspected_target == enemy.id and game.inspected_type == "troop", "Enemy troop click remains inspectable while paused")
 	game._update_inspection(Vector2(20, 300))
 	game._update_hud()
-	check(game.hud.detail_label.text.contains("Enemy") and game.hud.detail_stats.text.contains("Damage"), "Clicked enemy keeps health and damage in details after pointer leaves")
+	check(game.hud.purchase_controls.detail_label.text.contains("Enemy") and game.hud.purchase_controls.detail_stats.text.contains("Damage"), "Clicked enemy keeps health and damage in details after pointer leaves")
 	check(game.match_model.elapsed == time, "Paused enemy click does not advance world")
 	game._action("cancel")
 	game._update_inspection(Vector2(20, 300))
@@ -167,30 +167,38 @@ func run_checks() -> void:
 	check(snapshots[0] == game.match_model.players and snapshots[1] == game.match_model.troops, "QWE do not activate removed abilities")
 	game._action("resume")
 	game._update_hud()
-	check(not game.paused and not game.hud.pause_button.text.contains("▶"), "Resume restores pause-bars icon")
-	check(game.attack_voices.size() == 8 and game.attack_tones.has("tower") and game.attack_tones.has("troop"), "Attack sounds have prepared clips and pooled voices")
-	game.sound_enabled = true
-	game._attack_sound_timer = 0.0
-	check(game._sound_attack({"type":"shot", "source_type":"tower", "side":0}), "Friendly tower attack plays sound")
-	check(not game._sound_attack({"type":"shot", "source_type":"troop", "side":1}), "Dense attacks are volume-limited")
-	game._attack_sound_timer = 0.0
-	check(game._sound_attack({"type":"shot", "source_type":"troop", "side":1}), "Enemy troop attack plays sound")
-	game._attack_sound_timer = 0.0
-	check(not game._sound_attack({"type":"shot", "source_type":"base", "side":1}), "Base attacks do not add unrelated sounds")
+	check(not game.paused and not game.hud.header.pause_button.text.contains("▶"), "Resume restores pause-bars icon")
+	var sounds = game.sounds
+	var cooldown := sounds.get_node("AttackCooldown") as Timer
+	var tower_sound := sounds.get_node("Attacks/Tower") as AudioStreamPlayer
+	var troop_sound := sounds.get_node("Attacks/Troop") as AudioStreamPlayer
+	var hulk_sound := sounds.get_node("Attacks/Hulk") as AudioStreamPlayer
+	var invalid_order := sounds.get_node("Cues/InvalidOrder") as AudioStreamPlayer
+	check(tower_sound.stream != null and troop_sound.stream != null, "Attack players have scene-assigned clips")
+	sounds.enabled = true
+	check(game._play_attack("tower") and tower_sound.playing, "Friendly tower attack plays its sound node")
+	check(not game._play_attack("troop"), "Dense attacks share a playback cooldown")
 	game._set_pause(true)
-	check(not game._sound_attack({"type":"shot", "source_type":"tower", "side":0}), "Paused gameplay cannot produce attack sounds")
+	check(tower_sound.stream_paused and not game._play_attack("tower"), "Pause suspends active attack sounds and blocks new attacks")
 	game._set_pause(false)
-	game.sound_enabled = false
-	check(not game._sound_attack({"type":"shot", "source_type":"troop", "side":0}), "Menu sound setting mutes attack effects")
-	game.sound_enabled = true
-	game._attack_sound_timer = 0.0
-	for voice in game.attack_voices: voice.stream = null
+	# Allow the shared cooldown to elapse without advancing the duel.
+	await cooldown.timeout
+	check(game._play_attack("troop", "hulk") and hulk_sound.playing and is_equal_approx(hulk_sound.pitch_scale, 0.85),
+		"Heavy troop attack uses the lower-pitched sound node")
+	sounds.reset_attacks()
+	check(not game._play_attack("base"), "Base attacks do not produce additional sounds")
+	game._play_attack("tower")
+	sounds.play(^"InvalidOrder")
+	check(invalid_order.playing, "A cue plays directly by its scene node name")
+	game._action("sound")
+	check(not tower_sound.playing and not invalid_order.playing and not game._play_attack("troop"),
+		"Sound toggle stops active cues and attacks and blocks new playback")
+	game._action("sound")
+	sounds.reset_attacks()
 	game.match_model.events.append({"type":"shot", "source_type":"tower", "side":0, "from":Vector3(0,1,0), "to":Vector3(1,1,0)})
 	game._consume_events()
-	var assigned := false
-	for voice in game.attack_voices: assigned = assigned or voice.stream != null
-	check(assigned, "Actual attack event consumption routes into audio voices")
-	game.sound_enabled = false
+	check(tower_sound.playing, "Actual attack event consumption plays its sound node")
+	sounds.enabled = false
 	snapshots = [game.match_model.players.duplicate(true), game.match_model.troops.duplicate(true)]
 	for key in [KEY_Q, KEY_W, KEY_E]: tap(game, key)
 	check(snapshots[0] == game.match_model.players and snapshots[1] == game.match_model.troops, "QWE have no effect in active battle")
@@ -201,11 +209,11 @@ func run_checks() -> void:
 	game._action("menu")
 	time = game.match_model.elapsed
 	game._process(0.05)
-	check(game.hud.menu_layer.visible and game.match_model.elapsed == time, "Hamburger menu freezes current match")
-	check(game.hud.sound_button.is_visible_in_tree(), "Sound available inside match menu")
-	check(game.hud.difficulty_picker.disabled and game.hud.difficulty_picker.selected == game.difficulty, "Enemy difficulty is locked after starting")
+	check(game.hud.menu.visible and game.match_model.elapsed == time, "Hamburger menu freezes current match")
+	check(game.hud.menu.sound_button.is_visible_in_tree(), "Sound available inside match menu")
+	check(game.hud.menu.difficulty_picker.disabled and game.hud.menu.difficulty_picker.selected == game.difficulty, "Enemy difficulty is locked after starting")
 	game._action("resume")
-	check(not game.hud.menu_layer.visible and game.playing, "Resume preserves existing match")
+	check(not game.hud.menu.visible and game.playing, "Resume preserves existing match")
 	game.selected = tower.id
 	game._action("target")
 	game._action("sell")
@@ -214,7 +222,7 @@ func run_checks() -> void:
 	game.match_model.winner = 0
 	game._finish_match()
 	check(game.profile.wins == 1 and game.profile.elo == 216, "Equal-rated win uses ELO expected-score update")
-	check(game.hud.result_layer.visible and _has_text(game.hud.result_layer, "ELO"), "Result shows ELO")
+	check(game.hud.result.visible and _has_text(game.hud.result, "ELO"), "Result shows ELO")
 	game.profile.wins = 0
 	game._load_profile()
 	check(game.profile.wins == 1 and game.profile.elo == 216, "ELO profile persists and reloads")
@@ -227,7 +235,7 @@ func run_checks() -> void:
 	check(game.profile.elo == 1240 and game.profile.wins == 2, "Legacy saved rating migrates to ELO")
 	game._action("restart")
 	check(game.match_model.phase == "prep" and game.tower_nodes.is_empty() and game.match_model.troops.is_empty(), "Restart resets battle actors")
-	check(not game.paused and game.speed == 1 and not game.hud.result_layer, "Restart clears overlays and speed")
+	check(not game.paused and game.speed == 1 and not game.hud.result.visible, "Restart clears overlays and speed")
 	game.start_match({"difficulty": 4})
 	check(game.difficulty == 0 and game.match_model.difficulty == 0, "Ongoing duel cannot change difficulty through start options")
 	_check_sudden_death_controls(game)
@@ -246,23 +254,23 @@ func _check_sudden_death_controls(game: Node) -> void:
 	check(game.place_tower(Vector2i(-2, 1)) and game.placing_tower, "placement can remain active just before sudden death")
 	game._process(0.05)
 	game._update_hud()
-	check(game.hud.phase_label.text == "SUDDEN DEATH" and game.hud.buy_button.disabled,
+	check(game.hud.header.phase_label.text == "SUDDEN DEATH" and game.hud.purchase_controls.buy_button.disabled,
 		"the ten-minute transition is visible and disables Buy Tower")
 	check(not game.placing_tower, "the ten-minute transition cancels active placement")
 	tap(game, KEY_B)
 	check(not game.placing_tower and not game.place_tower(Vector2i(-2, 2)), "sudden death blocks the build shortcut and placement")
 	game.selected = game.match_model.towers[0].id
 	game._update_hud()
-	check(game.hud.upgrade_button.visible and not game.hud.upgrade_button.disabled, "tower upgrades remain available in sudden death")
-	game.hud.upgrade_button.pressed.emit()
+	check(game.hud.purchase_controls.upgrade_button.visible and not game.hud.purchase_controls.upgrade_button.disabled, "tower upgrades remain available in sudden death")
+	game.hud.purchase_controls.upgrade_button.pressed.emit()
 	check(game.match_model.towers[0].level == 2, "the upgrade control still upgrades an existing tower")
 
 func check_preview(game: Node, rank: int) -> void:
 	var current: int = game.profile.elo
 	var won: int = game.Rules.elo_after_result(current, rank, 1.0)
 	var lost: int = game.Rules.elo_after_result(current, rank, 0.0)
-	check(game.hud.elo_preview_label.text.contains("If you win: %d ELO" % won), "Selected opponent preview shows exact winning ELO")
-	check(game.hud.elo_preview_label.text.contains("If you lose: %d ELO" % lost), "Selected opponent preview shows exact losing ELO")
+	check(game.hud.menu.elo_preview_label.text.contains("If you win: %d ELO" % won), "Selected opponent preview shows exact winning ELO")
+	check(game.hud.menu.elo_preview_label.text.contains("If you lose: %d ELO" % lost), "Selected opponent preview shows exact losing ELO")
 
 func _check_elo_results(game: Node) -> void:
 	check(game.Rules.elo_after_result(200, 0, 1.0) == 216, "Equal-rated win gains16 ELO")

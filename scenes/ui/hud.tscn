@@ -1,6 +1,13 @@
 [gd_scene format=3 uid="uid://bu5ndgc62by8o"]
 
-[ext_resource type="Script" path="res://scenes/ui/duel_hud.gd" id="1_0mwgc"]
+[ext_resource type="Script" path="res://scenes/ui/hud/duel_hud.gd" id="1_0mwgc"]
+[ext_resource type="Script" path="res://scenes/ui/hud/match_header.gd" id="match_header"]
+[ext_resource type="Script" path="res://scenes/ui/hud/purchase_controls.gd" id="purchase_controls"]
+[ext_resource type="Script" path="res://scenes/ui/hud/main_menu.gd" id="main_menu"]
+[ext_resource type="Script" path="res://scenes/ui/hud/help_overlay.gd" id="help_overlay"]
+[ext_resource type="Script" path="res://scenes/ui/hud/inspection_popup.gd" id="inspection_popup"]
+[ext_resource type="Script" path="res://scenes/ui/hud/match_result.gd" id="match_result"]
+[ext_resource type="Script" path="res://scenes/ui/hud/toast.gd" id="toast"]
 
 [node name="HUD" type="Control" unique_id=1440360327]
 layout_mode = 3
@@ -9,59 +16,139 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 script = ExtResource("1_0mwgc")
 
-[node name="MoneyLabel" type="Label" parent="." unique_id=359220645]
+[node name="MatchHeader" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("match_header")
+
+[node name="MoneyLabel" type="Label" parent="MatchHeader" unique_id=359220645]
 layout_mode = 0
 offset_left = 24.0
-offset_top = 24.0
-offset_right = 97.0
-offset_bottom = 69.0
+offset_top = 18.0
+offset_right = 168.0
+offset_bottom = 61.0
+mouse_filter = 2
 theme_override_font_sizes/font_size = 32
 text = "$100"
 
-[node name="EnemyBaseHealthBar" type="ProgressBar" parent="." unique_id=758533223]
+[node name="EnemyBaseHealthBar" type="ProgressBar" parent="MatchHeader" unique_id=758533223]
 layout_mode = 0
-offset_left = 376.0
-offset_top = 64.0
-offset_right = 776.0
-offset_bottom = 96.0
+offset_left = 952.0
+offset_top = 56.0
+offset_right = 1252.0
+offset_bottom = 83.0
 value = 100.0
 
-[node name="EnemyBaseLabel" type="Label" parent="." unique_id=1758188679]
+[node name="EnemyBaseLabel" type="Label" parent="MatchHeader" unique_id=1758188679]
 layout_mode = 0
-offset_left = 376.0
-offset_top = 24.0
-offset_right = 776.0
-offset_bottom = 58.0
+offset_left = 952.0
+offset_top = 20.0
+offset_right = 1252.0
+offset_bottom = 49.0
 theme_override_font_sizes/font_size = 24
 text = "Enemy Base"
 horizontal_alignment = 1
 
-[node name="BuyTowerButton" type="Button" parent="." unique_id=1164697906]
+[node name="PurchaseControls" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("purchase_controls")
+
+[node name="BuyTowerButton" type="Button" parent="PurchaseControls" unique_id=1164697906]
 layout_mode = 0
-offset_left = 316.0
-offset_top = 552.0
-offset_right = 556.0
-offset_bottom = 616.0
+offset_left = 405.0
+offset_top = 755.0
+offset_right = 655.0
+offset_bottom = 807.0
 theme_override_font_sizes/font_size = 24
 text = "Buy Tower - $50"
 
-[node name="CancelTowerButton" type="Button" parent="." unique_id=987315504]
+[node name="CancelTowerButton" type="Button" parent="PurchaseControls" unique_id=987315504]
 visible = false
 layout_mode = 0
-offset_left = 456.0
-offset_top = 552.0
-offset_right = 696.0
-offset_bottom = 616.0
+offset_left = 405.0
+offset_top = 755.0
+offset_right = 655.0
+offset_bottom = 807.0
 theme_override_font_sizes/font_size = 24
 text = "CANCEL [ESC]"
 
-[node name="SendTroopButton" type="Button" parent="." unique_id=730679947]
+[node name="SendTroopButton" type="Button" parent="PurchaseControls" unique_id=730679947]
 layout_mode = 0
-offset_left = 596.0
-offset_top = 552.0
-offset_right = 836.0
-offset_bottom = 616.0
+offset_left = 778.0
+offset_top = 755.0
+offset_right = 1028.0
+offset_bottom = 807.0
 theme_override_font_sizes/font_size = 24
 text = "Send Troop - $10"
+
+[node name="InspectionPopup" type="Panel" parent="."]
+visible = false
+layout_mode = 0
+offset_right = 282.0
+offset_bottom = 108.0
+mouse_filter = 2
+script = ExtResource("inspection_popup")
+
+[node name="MainMenu" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("main_menu")
+
+[node name="HelpOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("help_overlay")
+
+[node name="MatchResult" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("match_result")
+
+[node name="Toast" type="Label" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 340.0
+offset_top = 148.0
+offset_right = 1100.0
+offset_bottom = 184.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 17
+horizontal_alignment = 1
+clip_text = true
+script = ExtResource("toast")
+
+[node name="DismissTimer" type="Timer" parent="Toast"]
+wait_time = 3.0
+one_shot = true
