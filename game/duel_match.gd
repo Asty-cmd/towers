@@ -4,7 +4,7 @@ extends RefCounted
 ## and calls each troop's tick() every step.
 const Rules = preload("res://game/duel_rules.gd")
 const Brain = preload("res://game/duel_ai.gd")
-const Lane = preload("res://game/lane.gd")
+const Lane = preload("res://board/lane.gd")
 const TowerScene = preload("res://scenes/tower/tower.tscn")
 ## Kind -> troop scene. duel_main injects its exported table.
 var troop_scenes: Dictionary = {

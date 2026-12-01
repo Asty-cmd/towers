@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkx8bske224rq"
-path.s3tc="res://.godot/imported/grass2.png-aa89648a29d8e34da6c1c4b5a39dd0d8.s3tc.ctex"
+path.s3tc="res://.godot/imported/grass2.png-9be8595b52a58237e50d6d1df3aeb25c.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://level/grass2.png"
-dest_files=["res://.godot/imported/grass2.png-aa89648a29d8e34da6c1c4b5a39dd0d8.s3tc.ctex"]
+source_file="res://board/grass2.png"
+dest_files=["res://.godot/imported/grass2.png-9be8595b52a58237e50d6d1df3aeb25c.s3tc.ctex"]
 
 [params]
 

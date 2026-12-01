@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cjj2to046kq48"]
 
-[ext_resource type="Script" uid="uid://bs2xgeq54g8po" path="res://level/board.gd" id="1_board"]
-[ext_resource type="MeshLibrary" uid="uid://7j8pmsn48yas" path="res://level/tiles.tres" id="2_tiles"]
+[ext_resource type="Script" uid="uid://bs2xgeq54g8po" path="res://board/board.gd" id="1_board"]
+[ext_resource type="MeshLibrary" uid="uid://7j8pmsn48yas" path="res://board/tiles.tres" id="2_tiles"]
 
 [node name="Board" type="GridMap" unique_id=991011654]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, -1)

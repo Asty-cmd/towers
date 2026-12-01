@@ -5,7 +5,7 @@ const Effects = preload("res://game/battle_effects.gd")
 const Hud = preload("res://scenes/ui/hud/duel_hud.gd")
 const HudState = preload("res://scenes/ui/hud/hud_state.gd")
 const DuelSounds = preload("res://scenes/audio/duel_sounds.gd")
-const PadOutlineScene = preload("res://level/pad_outline.tscn")
+const PadOutlineScene = preload("res://board/pad_outline.tscn")
 
 @export var troop_scenes: Dictionary[String, PackedScene] = {}
 
