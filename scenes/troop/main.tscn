@@ -2,29 +2,8 @@
 
 [ext_resource type="Script" uid="uid://dotosys4g6ndm" path="res://game/duel_main.gd" id="1_3lgeb"]
 [ext_resource type="PackedScene" uid="uid://bu5ndgc62by8o" path="res://scenes/ui/hud.tscn" id="2_3lgeb"]
-[ext_resource type="PackedScene" path="res://levels/duel_01.tscn" id="3_board"]
+[ext_resource type="PackedScene" uid="uid://cjj2to046kq48" path="res://levels/duel_01.tscn" id="3_board"]
 [ext_resource type="Texture2D" uid="uid://bkx8bske224rq" path="res://level/grass2.png" id="4_asngm"]
-
-[sub_resource type="BoxMesh" id="Box_preview"]
-size = Vector3(1, 3, 1)
-
-[sub_resource type="StandardMaterial3D" id="Mat_preview"]
-transparency = 1
-cull_mode = 2
-shading_mode = 0
-albedo_color = Color(0.18, 0.6, 0.2, 0.5)
-
-[sub_resource type="TorusMesh" id="Torus_range"]
-inner_radius = 0.985
-outer_radius = 1.0
-rings = 64
-ring_segments = 6
-
-[sub_resource type="StandardMaterial3D" id="Mat_range"]
-transparency = 1
-cull_mode = 2
-shading_mode = 0
-albedo_color = Color(0.65, 0.75, 0.9, 0.35)
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_asngm"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -114,6 +93,25 @@ uv1_scale = Vector3(10.905, 10.905, 10.905)
 [sub_resource type="PlaneMesh" id="PlaneMesh_ia583"]
 material = SubResource("StandardMaterial3D_r778w")
 
+[sub_resource type="StandardMaterial3D" id="Mat_preview"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.18, 0.6, 0.2, 0.5)
+
+[sub_resource type="BoxMesh" id="Box_preview"]
+size = Vector3(1, 3, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_range"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.65, 0.75, 0.9, 0.35)
+
+[sub_resource type="TorusMesh" id="Torus_range"]
+inner_radius = 0.985
+ring_segments = 6
+
 [node name="Node3D" type="Node3D" unique_id=2127717390]
 transform = Transform3D(1.0000001, 0, 0, 0, 1, 0, 0, 0, 1.0000001, 0, 0, 0)
 script = ExtResource("1_3lgeb")
@@ -130,7 +128,7 @@ environment = SubResource("Environment_sip88")
 [node name="HUD" parent="CanvasLayer" unique_id=1440360327 instance=ExtResource("2_3lgeb")]
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=546528599]
-transform = Transform3D(0.9999999, 0, 0, 0, 0.4999999, 0.8660255, 0, -0.8660253, 0.49999988, 0, 19.836397, 13.180588)
+transform = Transform3D(0.9999999, 0, 0, 0, 0.4999999, 0.8660255, 0, -0.8660253, 0.49999988, 0, 19.836397, 15.867472)
 current = true
 
 [node name="Board" parent="." unique_id=1803442690 instance=ExtResource("3_board")]
@@ -516,15 +514,15 @@ surface_material_override/0 = SubResource("StandardMaterial3D_203cu")
 transform = Transform3D(58.954247, 0, 0, 0, 1, 0, 0, 0, 55.810364, 0, -0.05449021, 0)
 mesh = SubResource("PlaneMesh_ia583")
 
-[node name="PlacementGrid" type="Node3D" parent="."]
+[node name="PlacementGrid" type="Node3D" parent="." unique_id=1556632700]
 visible = false
 
-[node name="Preview" type="MeshInstance3D" parent="."]
+[node name="Preview" type="MeshInstance3D" parent="." unique_id=444677220]
 visible = false
-mesh = SubResource("Box_preview")
 material_override = SubResource("Mat_preview")
+mesh = SubResource("Box_preview")
 
-[node name="RangeRing" type="MeshInstance3D" parent="."]
+[node name="RangeRing" type="MeshInstance3D" parent="." unique_id=1931690545]
 visible = false
-mesh = SubResource("Torus_range")
 material_override = SubResource("Mat_range")
+mesh = SubResource("Torus_range")

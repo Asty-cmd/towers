@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://1hoxc66cokm7"]
 
-[ext_resource type="Script" path="res://scenes/projectile/projectile.gd" id="1_projectile"]
-[ext_resource type="Script" path="res://scenes/projectile/projectile_stats.gd" id="2_stats"]
+[ext_resource type="Script" uid="uid://b857aoj1qb3m0" path="res://scenes/projectile/projectile.gd" id="1_projectile"]
+[ext_resource type="Script" uid="uid://dolrmwhfivbre" path="res://scenes/projectile/projectile_stats.gd" id="2_stats"]
 
 [sub_resource type="Resource" id="Resource_stats"]
 resource_local_to_scene = true
@@ -10,26 +10,26 @@ script = ExtResource("2_stats")
 [sub_resource type="SphereShape3D" id="SphereShape3D_hit"]
 radius = 0.25
 
-[sub_resource type="SphereMesh" id="SphereMesh_shot"]
-resource_local_to_scene = true
-radius = 0.22
-height = 0.44
-
 [sub_resource type="StandardMaterial3D" id="Mat_shot"]
 resource_local_to_scene = true
 emission_enabled = true
 emission_energy_multiplier = 0.6
 
-[node name="Projectile" type="Area3D"]
+[sub_resource type="SphereMesh" id="SphereMesh_shot"]
+resource_local_to_scene = true
+radius = 0.22
+height = 0.44
+
+[node name="Projectile" type="Area3D" unique_id=445211168]
 collision_layer = 0
 collision_mask = 2
 monitorable = false
 script = ExtResource("1_projectile")
 stats = SubResource("Resource_stats")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=862824374]
 shape = SubResource("SphereShape3D_hit")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-mesh = SubResource("SphereMesh_shot")
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1750108496]
 material_override = SubResource("Mat_shot")
+mesh = SubResource("SphereMesh_shot")
