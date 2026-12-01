@@ -1,6 +1,8 @@
 [gd_scene format=3 uid="uid://c0lm11rv7p2k"]
 
 [ext_resource type="Script" uid="uid://bbwcbp5nkamwc" path="res://scenes/troop/troop.gd" id="1_noa28"]
+[ext_resource type="Script" path="res://scenes/components/health_component.gd" id="2_health"]
+[ext_resource type="Script" path="res://scenes/components/health_bar_3d.gd" id="3_bar"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_5s7t1"]
 
@@ -13,8 +15,11 @@ albedo_color = Color(0.23529412, 0.23529412, 0.23529412, 1)
 albedo_color = Color(0.16078432, 0.16078432, 0.16078432, 1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_5s7t1"]
+size = Vector3(1.45, 1.6, 1.45)
 
 [node name="Guardian" type="CharacterBody3D" unique_id=2068565613]
+collision_layer = 0
+collision_mask = 0
 script = ExtResource("1_noa28")
 
 [node name="Color" type="MeshInstance3D" parent="." unique_id=1729772161]
@@ -31,7 +36,21 @@ transform = Transform3D(1.45, 0, 0, 0, 1.6, 0, 0, 0, 1.45, 0, 0.3, 0)
 mesh = SubResource("BoxMesh_ia583")
 surface_material_override/0 = SubResource("StandardMaterial3D_n7w4b")
 
-[node name="Area3D" type="Area3D" parent="." unique_id=1783835177]
+[node name="Hitbox" type="Area3D" parent="." unique_id=1783835177]
+collision_layer = 2
+collision_mask = 0
+monitoring = false
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D" unique_id=589309938]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hitbox" unique_id=589309938]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
 shape = SubResource("BoxShape3D_5s7t1")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_health")
+
+[node name="HealthBar" type="Node3D" parent="." node_paths=PackedStringArray("health")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.68, 0)
+script = ExtResource("3_bar")
+health = NodePath("../Health")
+size = Vector2(0.95, 0.1)
+fill_color = Color(0.61960787, 0.6901961, 0.5764706, 1)

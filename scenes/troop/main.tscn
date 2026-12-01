@@ -1,8 +1,9 @@
 [gd_scene format=3 uid="uid://b343o787osoqu"]
 
-[ext_resource type="Script" uid="uid://dotosys4g6ndm" path="res://scenes/troop/duel_main.gd" id="1_3lgeb"]
+[ext_resource type="Script" uid="uid://dotosys4g6ndm" path="res://game/duel_main.gd" id="1_3lgeb"]
 [ext_resource type="PackedScene" uid="uid://bu5ndgc62by8o" path="res://scenes/ui/hud.tscn" id="2_3lgeb"]
 [ext_resource type="PackedScene" path="res://levels/duel_01.tscn" id="3_board"]
+[ext_resource type="Texture2D" uid="uid://bkx8bske224rq" path="res://level/grass2.png" id="4_asngm"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_cbpws"]
 size = Vector3(2, 8, 1)
@@ -74,10 +75,12 @@ height = 0.69836426
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_203cu"]
 albedo_color = Color(0.023350473, 0.13592955, 0, 1)
 
-[sub_resource type="PlaneMesh" id="PlaneMesh_ia583"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_r778w"]
+albedo_texture = ExtResource("4_asngm")
+uv1_scale = Vector3(10.905, 10.905, 10.905)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5s7t1"]
-albedo_color = Color(0.09803922, 0.078431375, 0.05490196, 1)
+[sub_resource type="PlaneMesh" id="PlaneMesh_ia583"]
+material = SubResource("StandardMaterial3D_r778w")
 
 [node name="Node3D" type="Node3D" unique_id=2127717390]
 transform = Transform3D(1.0000001, 0, 0, 0, 1, 0, 0, 0, 1.0000001, 0, 0, 0)
@@ -473,4 +476,3 @@ surface_material_override/0 = SubResource("StandardMaterial3D_203cu")
 [node name="Floor" type="MeshInstance3D" parent="." unique_id=760309498]
 transform = Transform3D(58.954247, 0, 0, 0, 1, 0, 0, 0, 55.810364, 0, -0.05449021, 0)
 mesh = SubResource("PlaneMesh_ia583")
-surface_material_override/0 = SubResource("StandardMaterial3D_5s7t1")

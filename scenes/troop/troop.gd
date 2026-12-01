@@ -1,112 +1,154 @@
 extends CharacterBody3D
-## Shared troop behavior. Each troop scene defines its own visuals and hitbox.
-## The match record is synced here; main sets it when spawning the troop.
+## A troop runs itself. The match only owns the lane queue (game/lane.gd), one
+## troop per cell, and calls tick() each match step; everything a troop does
+## happens here:
+##   1. Waiting at its base until the lane's spawn cell is free.
+##   2. Attacking the first enemy troop within `reach` cells ahead of it
+##      (allies in between do not block ranged troops). Troops never attack
+##      towers.
+##   3. Attacking the enemy base once it is within reach.
+##   4. Otherwise stepping into the next cell if it is free (an ally or enemy
+##      there makes it wait), sliding smoothly between the two cell centres.
+## Its HP lives in its Health child (HealthComponent); the match listens to it
+## for the bounty, and the HealthBar child shows it. The Hitbox (Area3D) is
+## what tower Range spheres sense and projectiles collide with.
+## Signals point up to the match, so the troop never holds a reference to it.
 
+## Emitted for each blow at an enemy troop (main shows the shot).
+signal attacked(troop: Node3D, at: Vector3)
+## Emitted for each blow at the enemy base; the match lowers its health.
+signal attacked_base(troop: Node3D, amount: float)
+
+const Rules = preload("res://game/duel_rules.gd")
 const Teams = preload("res://game/teams.gd")
+## Delay before a new troop's first blow.
+const FIRST_ATTACK_DELAY := 0.1
+const TEAM_COLORS := [Color("809ab5"), Color("b3827c")]
 
-@onready var team_color_mesh: MeshInstance3D = $Color
-@onready var direction_box: MeshInstance3D = get_node_or_null("Box")
+var id := -1
+var side := -1
+var kind := ""
+var damage := 0.0
+## Units per second.
+var speed := 1.0
+var attack_interval := 1.0
+## How many cells ahead the troop can hit (at least 1).
+var reach := 1
+var cooldown := FIRST_ATTACK_DELAY
+var slow_time := 0.0
+var slow_factor := 1.0
+## The lane cell the troop holds, or -1 while it waits at its base. While
+## walking it already holds the cell it is walking into.
+var cell_index := -1
+var lane: RefCounted
 
-var _box_start_position: Vector3
-var _box_start_rotation: Vector3
+## 0..1 through the current step between two cell centres (1 = standing).
+var _step := 1.0
+var _from := Vector3.ZERO
+var _to := Vector3.ZERO
 
-var troop_id := -1
-var _side := -1
+@onready var hitbox: Area3D = $Hitbox
+@onready var health: Node = $Health
+@onready var health_bar: Node3D = $HealthBar
 
-var _bar_back: MeshInstance3D
-var _bar_fill: MeshInstance3D
-var _bar_fill_mesh: QuadMesh
+## Called by the match right after adding the troop to the scene.
+## `multiplier` is the side's Army research bonus.
+func setup(troop_lane: RefCounted, troop_id: int, troop_side: int, troop_kind: String, multiplier: float = 1.0) -> void:
+	lane = troop_lane
+	id = troop_id
+	side = troop_side
+	kind = troop_kind
+	var stats: Dictionary = Rules.troop_stats(kind)
+	damage = stats.damage * multiplier
+	speed = stats.speed
+	attack_interval = stats.interval
+	reach = maxi(1, int(stats.range / lane.cell_length))
+	health.reset(stats.hp * multiplier, stats.hp * multiplier)
+	Teams.join(self, Teams.TROOPS, side)
+	_apply_team()
+	position = lane.points[lane.base_index(side)]
+	_set_on_lane(false)
+	_enter_lane()
 
-const BAR_SIZE := Vector2(0.95, 0.10)
-const TEAM_COLORS := {
-	0: Color("809ab5"),
-	1: Color("b3827c"),
-}
+## One match step. Order: count down timers, finish a step in progress, then
+## attack what is ahead, or the base, or walk on.
+func tick(dt: float) -> void:
+	if health.is_dead(): return
+	cooldown = maxf(0.0, cooldown - dt)
+	slow_time = maxf(0.0, slow_time - dt)
+	if cell_index < 0:
+		_enter_lane()
+		return
+	if _step < 1.0:
+		_walk(dt)
+		return
+	var enemy: Node3D = lane.enemy_ahead(side, cell_index, reach)
+	if enemy != null:
+		if cooldown <= 0.0:
+			cooldown = attack_interval
+			attacked.emit(self, enemy.position)
+			enemy.health.take_damage(damage, {"side": side})
+		return
+	if lane.steps_to_enemy_base(side, cell_index) <= reach:
+		if cooldown <= 0.0:
+			cooldown = attack_interval
+			attacked_base.emit(self, damage)
+		return
+	var next: int = cell_index + lane.direction(side)
+	if lane.move(self, cell_index, next):
+		cell_index = next
+		_from = position
+		_to = lane.points[next]
+		_step = 0.0
+		_walk(dt)
 
-func _ready() -> void:
-	if direction_box != null:
-		_box_start_position = direction_box.position
-		_box_start_rotation = direction_box.rotation
+## A frost hit: movement drops by `amount` (0.45 = 45% slower) for `seconds`.
+func apply_slow(amount: float, seconds: float) -> void:
+	slow_time = seconds
+	slow_factor = 1.0 - amount
 
-	_bar_back = _health_bar(BAR_SIZE, Color("252525"))
+## True once the troop has left its base and stands on the lane.
+func is_on_lane() -> bool:
+	return cell_index >= 0
 
-	_bar_fill_mesh = QuadMesh.new()
-	_bar_fill_mesh.size = BAR_SIZE
-	_bar_fill = _health_bar_mesh(_bar_fill_mesh, Color("9eb093"))
-	_bar_fill.position.z = 0.02
+## How far the troop has come from its own base, in cells (fractional while
+## walking). Towers use it for First targeting.
+func progress() -> float:
+	if cell_index < 0: return -1.0
+	return lane.steps_from_base(side, cell_index) - (1.0 - _step)
 
-	_bar_back.hide()
-	_bar_fill.hide()
+## What the HUD shows when the troop is hovered or clicked.
+func info() -> Dictionary:
+	return {"id": id, "side": side, "kind": kind, "position": position, "hp": health.health, "max_hp": health.max_health, "damage": damage}
 
-func sync(data: Dictionary) -> void:
-	troop_id = data.get("id", troop_id)
-	position = data.get("position", position)
+## Puts the troop straight into the free lane cell `index`, standing (used
+## when it leaves its base, and by tests).
+func put_on_lane(index: int) -> bool:
+	lane.remove(self)
+	if not lane.place(self, index): return false
+	cell_index = index
+	position = lane.points[index]
+	_step = 1.0
+	_set_on_lane(true)
+	return true
 
-	var side: int = data.get("side", 0)
+func _enter_lane() -> void:
+	put_on_lane(lane.spawn_index(side))
 
-	if side != _side:
-		_side = side
-		Teams.join(self, Teams.TROOPS, side)
-		_update_team_color()
+func _walk(dt: float) -> void:
+	var rate := speed * (slow_factor if slow_time > 0.0 else 1.0)
+	_step = minf(1.0, _step + rate * dt / lane.cell_length)
+	position = _from.lerp(_to, _step)
 
-	# Keep the main model and team-color mesh in their scene-defined positions.
-	# Move and rotate only the directional Box.
-	if direction_box != null:
-		if side == 1:
-			direction_box.position = Vector3(
-				-_box_start_position.x,
-				_box_start_position.y,
-				-_box_start_position.z
-			)
-			direction_box.rotation = _box_start_rotation + Vector3(0.0, PI, 0.0)
-		else:
-			direction_box.position = _box_start_position
-			direction_box.rotation = _box_start_rotation
+## Troops waiting at their base are hidden and cannot be sensed or hit.
+func _set_on_lane(value: bool) -> void:
+	visible = value
+	hitbox.set_deferred("monitorable", value)
 
-	var hp: float = data.get("hp", 1.0)
-	var maximum: float = maxf(1.0, data.get("max_hp", hp))
-	var ratio := clampf(hp / maximum, 0.0, 1.0)
-
-	var fill_width := BAR_SIZE.x * ratio
-	_bar_fill_mesh.size = Vector2(fill_width, BAR_SIZE.y)
-	_bar_fill.position.x = -(BAR_SIZE.x - fill_width) * 0.5
-
-	_bar_back.visible = hp < maximum
-	_bar_fill.visible = _bar_back.visible
-
-
-func _update_team_color() -> void:
-	var color: Color = TEAM_COLORS.get(_side, Color.WHITE)
-
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 1.0
-	team_color_mesh.material_override = material
-
-
-func _health_bar(dimensions: Vector2, color: Color) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	var mesh := QuadMesh.new()
-	mesh.size = dimensions
-	instance.mesh = mesh
-	instance.material_override = _health_bar_material(color)
-	add_child(instance)
-	return instance
-
-
-func _health_bar_mesh(mesh: QuadMesh, color: Color) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = _health_bar_material(color)
-	add_child(instance)
-	return instance
-
-
-func _health_bar_material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 1.0
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.no_depth_test = true
-	return material
+func _apply_team() -> void:
+	var band := StandardMaterial3D.new()
+	band.albedo_color = TEAM_COLORS[side]
+	$Color.material_override = band
+	if side == 1 and has_node("Box"):
+		$Box.position = Vector3(-$Box.position.x, $Box.position.y, -$Box.position.z)
+		$Box.rotation.y += PI

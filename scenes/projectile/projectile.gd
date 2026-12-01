@@ -1,8 +1,9 @@
 class_name Projectile
 extends Area3D
 ## A homing tower shot (midpoint report: "ProjectileObject"). It flies toward
-## its target troop, re-aiming every physics frame, and delivers its payload to
-## the first enemy troop hitbox it touches. Everything the shot carries is in
+## its target troop, re-aiming every physics frame, and damages the first enemy
+## troop hitbox it touches by calling that troop's HealthComponent directly
+## (splash shots also damage enemy troops around the impact). Everything the shot carries is in
 ## its own `stats` resource (ProjectileStats, Local To Scene in
 ## projectile.tscn, so each instance has a private copy): the tower fills in
 ## its values and ProjectileModifiers edit it when the tower fires.
@@ -69,13 +70,34 @@ func _on_area_entered(area: Area3D) -> void:
 	if _spent:
 		return
 	var troop := area.get_parent()
-	if not Teams.is_enemy(troop, Teams.TROOPS, stats.side):
-		return
-	# A troop the match already removed may still be on screen this frame.
-	if not match_model.apply_hit(troop.troop_id, stats):
+	if not _can_hurt(troop):
 		return
 	_spent = true
+	var victims: Array = [troop]
+	if stats.splash_radius > 0.0:
+		var impact: Vector3 = troop.global_position
+		var tower: Dictionary = match_model.get_tower(stats.tower_id)
+		match_model.report_explosion(tower.get("position", impact), impact, stats.side)
+		victims = get_tree().get_nodes_in_group(Teams.TROOPS).filter(func(other: Node) -> bool:
+			return _can_hurt(other) and _flat_distance(other.global_position, impact) <= stats.splash_radius)
+	for victim in victims:
+		if stats.slow > 0.0:
+			victim.apply_slow(stats.slow, stats.slow_time)
+		# The source is this shot's stats: the match reads side and tower_id
+		# from it to credit the tower and pay the bounty.
+		victim.health.take_damage(stats.damage, stats)
 	queue_free()
+
+
+## An enemy troop that is still alive (one that just died may still be on
+## screen this frame) during the battle.
+func _can_hurt(troop: Node) -> bool:
+	return match_model.phase == "battle" and Teams.is_enemy(troop, Teams.TROOPS, stats.side) \
+		and troop.is_on_lane() and not troop.health.is_dead()
+
+
+func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
 
 
 func _style() -> void:
