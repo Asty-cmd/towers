@@ -9,7 +9,6 @@ extends GridMap
 ##
 ## Cells are Vector2i(x, z) on GridMap layer y = 0.
 
-@export var display_name := "Frontline"
 @export var lane_tile: StringName = &"lane"
 ## Index is the side: [player, AI].
 @export var pad_tiles: Array[StringName] = [&"pad_blue", &"pad_red"]

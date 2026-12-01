@@ -28,7 +28,6 @@ const AI_INCOME_MULTIPLIERS: Array[float] = [1.0, 2.0, 3.0, 4.0, 5.0]
 const STARTING_ELO := 200
 const MIN_ELO := 100
 const ELO_K := 32
-const TARGETS: Array = ["First", "Strongest", "Nearest"]
 ## Highest tower and research level.
 const MAX_LEVEL := 3
 const SELL_REFUND := 0.7

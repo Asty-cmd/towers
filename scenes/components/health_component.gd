@@ -45,7 +45,7 @@ func heal(amount: float) -> void:
 func _change(value: float, maximum: float, source: Variant) -> void:
 	maximum = maxf(maximum, 0.001)
 	value = clampf(value, 0.0, maximum)
-	if is_equal_approx(value, health) and is_equal_approx(maximum, max_health):
+	if value == health and maximum == max_health:
 		return
 	var change := value - health
 	health = value

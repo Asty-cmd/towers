@@ -7,6 +7,7 @@ const Rules = preload("res://game/duel_rules.gd")
 @export var stats: Resource
 var match_model: RefCounted
 var target: Node3D
+var modifiers: Array = []
 
 var _aim := Vector3.ZERO
 var _spent := false
@@ -17,14 +18,15 @@ var _spent := false
 func _ready() -> void:
 	area_entered.connect(_on_area_entered)
 
-func launch(model: RefCounted, tower: Dictionary, from: Vector3, troop: Node3D, base_damage: float, modifiers: Array) -> void:
+func launch(model: RefCounted, tower: Dictionary, from: Vector3, troop: Node3D, base_damage: float, shot_modifiers: Array) -> void:
 	match_model = model
 	stats.tower_id = tower.id
 	stats.side = tower.side
 	stats.damage = base_damage
 	target = troop
+	modifiers = shot_modifiers
 	for modifier in modifiers:
-		modifier.apply(stats)
+		modifier.style(stats)
 	global_position = from
 	_aim = troop.global_position
 	_style()
@@ -48,29 +50,15 @@ func _on_area_entered(area: Area3D) -> void:
 	if _spent:
 		return
 	var troop := area.get_parent()
-	var enemies: StringName = Rules.TEAM_GROUPS[1 - stats.side]
-	if not troop.is_in_group(enemies):
+	if not troop.is_in_group(Rules.TEAM_GROUPS[1 - stats.side]):
 		return
 	_spent = true
-	var victims: Array = [troop]
-	if stats.splash_radius > 0.0:
-		var impact: Vector3 = troop.global_position
-		var tower: Dictionary = match_model.get_tower(stats.tower_id)
-		match_model.report_explosion(tower.get("position", impact), impact, stats.side)
-		victims = get_tree().get_nodes_in_group(enemies).filter(func(other: Node) -> bool:
-			return _flat_distance(other.global_position, impact) <= stats.splash_radius)
-	for victim in victims:
-		if stats.slow > 0.0:
-			victim.apply_slow(stats.slow, stats.slow_time)
-		# The source is this shot's stats: the match reads side and tower_id
-		# from it to credit the tower and pay the bounty.
-		victim.health.take_damage(stats.damage, stats)
+	for modifier in modifiers:
+		modifier.on_hit(self, troop)
+	# The source is this shot's stats: the match reads side and tower_id
+	# from it to credit the tower and pay the bounty.
+	troop.health.take_damage(stats.damage, stats)
 	queue_free()
-
-
-
-func _flat_distance(a: Vector3, b: Vector3) -> float:
-	return Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
 
 
 func _style() -> void:

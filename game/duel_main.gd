@@ -1,12 +1,11 @@
 extends Node3D
 const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
-const TowerScene = preload("res://scenes/tower/tower.tscn")
 const Effects = preload("res://game/battle_effects.gd")
 const Hud = preload("res://scenes/ui/hud/duel_hud.gd")
 const HudState = preload("res://scenes/ui/hud/hud_state.gd")
 const DuelSounds = preload("res://scenes/audio/duel_sounds.gd")
-const PadOutlineScene = preload("res://level/pad_outline.tscn")
+const PadOutlineScene = preload("res://board/pad_outline.tscn")
 
 @export var troop_scenes: Dictionary[String, PackedScene] = {}
 
@@ -23,7 +22,6 @@ var selected := -1
 var inspected: Dictionary = {}
 var inspected_target := -1
 var inspected_type := ""
-var tower_nodes: Dictionary = {}
 var profile := {"wins": 0, "losses": 0, "draws": 0, "elo": Rules.STARTING_ELO, "matches": 0}
 var save_path := "user://frontline_duel_profile.json"
 var result_saved := false
@@ -44,9 +42,7 @@ func _ready() -> void:
 	_setup_arena()
 	hud.action.connect(_action)
 	hud.bind(hud_state)
-	match_model = Match.new(board, difficulty)
-	match_model.troop_parent = self
-	match_model.troop_scenes = troop_scenes
+	_new_match()
 	_update_hud()
 	hud.show_menu(profile)
 
@@ -61,24 +57,14 @@ func _setup_arena() -> void:
 	projectiles.name = "Projectiles"
 	add_child(projectiles)
 
-func _apply_base_materials(parent: Node, color: Color) -> void:
-	for child in parent.get_children():
-		if child is MeshInstance3D:
-			child.material_override = _material(color)
-		_apply_base_materials(child, color)
-
 func start_match(options: Dictionary = {}) -> void:
 	if not playing or match_model == null or match_model.phase == "ended":
 		difficulty = clampi(int(options.get("difficulty", 0)), 0, Rules.DIFFICULTIES.size() - 1)
 	sounds.reset_attacks()
-	for actor in tower_nodes.values(): actor.queue_free()
-	tower_nodes.clear()
-	if match_model != null: match_model.clear_troops()
+	if match_model != null: match_model.clear_actors()
 	effects.clear()
 	for shot in projectiles.get_children(): shot.queue_free()
-	match_model = Match.new(board, difficulty)
-	match_model.troop_parent = self
-	match_model.troop_scenes = troop_scenes
+	_new_match()
 	playing = true
 	paused = false
 	result_saved = false
@@ -91,6 +77,12 @@ func start_match(options: Dictionary = {}) -> void:
 	hud.hide_menu()
 	hud.notify_message("25 seconds to prepare. Buy towers and deploy troops for the opening push.")
 	_update_hud()
+
+func _new_match() -> void:
+	match_model = Match.new(board, difficulty)
+	match_model.world = self
+	match_model.projectile_parent = projectiles
+	match_model.troop_scenes = troop_scenes
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(hud) or match_model == null: return
@@ -106,7 +98,7 @@ func _process(delta: float) -> void:
 		if placing_tower and match_model.is_sudden_death():
 			placing_tower = false
 			ui_timer = 0.0
-		_sync_actors()
+		_show_selection()
 		if match_model.phase == "ended": _finish_match()
 	_update_preview()
 	_update_inspection()
@@ -121,29 +113,15 @@ func _consume_events() -> void:
 			hud.notify_message(str(event.get("text", "")))
 		else:
 			effects.consume(event)
-			if event.type == "shot":
+			if event.type in ["shot", "fired"]:
 				_play_attack(str(event.get("source_type", "")), str(event.get("kind", "")))
 	match_model.events.clear()
 
-func _sync_actors() -> void:
-	var alive_towers: Dictionary = {}
+## Highlights the selected or inspected tower; drops a selection that died.
+func _show_selection() -> void:
+	if match_model.get_tower(selected).is_empty(): selected = -1
 	for tower in match_model.towers:
-		alive_towers[tower.id] = true
-		if not tower_nodes.has(tower.id):
-			var actor := TowerScene.instantiate()
-			add_child(actor)
-			actor.setup(match_model, tower, projectiles)
-			actor.fired.connect(_on_tower_fired)
-			tower_nodes[tower.id] = actor
-		tower_nodes[tower.id].set_selected(tower.id == selected or tower.id == inspected_target)
-	for id in tower_nodes.keys():
-		if not alive_towers.has(id):
-			tower_nodes[id].queue_free()
-			tower_nodes.erase(id)
-			if id == selected: selected = -1
-
-func _on_tower_fired(tower: Dictionary) -> void:
-	_play_attack("tower", str(tower.get("kind", "")))
+		tower.node.set_selected(tower.id == selected or tower.id == inspected_target)
 
 func _play_attack(source: String, kind: String = "") -> bool:
 	return playing and not paused and not hud.is_menu_open() and sounds.play_attack(source, kind)
@@ -164,7 +142,6 @@ func place_tower(cell: Vector2i) -> bool:
 		return false
 	sounds.play(^"BuyTower")
 	if match_model.players[0].money < Rules.TOWERS[tower_kind].cost: placing_tower = false
-	_sync_actors()
 	_update_hud()
 	return true
 
@@ -172,7 +149,6 @@ func _send() -> void:
 	if not _can_command(): return
 	if match_model.send_troop(0, troop_kind):
 		sounds.play(^"SendTroop")
-		_sync_actors()
 	else:
 		hud.notify_message("Order unavailable. Check funds and deployment capacity.", Color("efb3a9"))
 		sounds.play(^"InvalidOrder")
@@ -194,13 +170,12 @@ func _action(command: String, payload: Variant = null) -> void:
 			inspected_target = -1
 			inspected_type = ""
 			inspected.clear()
-		"upgrade", "sell", "target":
+		"upgrade", "sell":
 			if not _can_command() or selected < 0: return
-			if command == "target": match_model.cycle_target(0, selected)
-			elif command == "sell":
+			if command == "sell":
 				if match_model.sell_tower(0, selected): selected = -1
 			elif not match_model.upgrade_tower(0, selected): hud.notify_message("Cannot upgrade: maximum level or insufficient funds.")
-			_sync_actors()
+			_show_selection()
 		"research":
 			if _can_command() and not match_model.buy_research(0, str(payload)): hud.notify_message("Research unavailable: maximum level or insufficient funds.")
 		"skip":
@@ -319,8 +294,8 @@ func get_inspection_at(mouse: Vector2) -> Dictionary:
 		for entity in entities:
 			var actor: Node3D
 			if type == "tower":
-				if not tower_nodes.has(entity.id) or entity.hp <= 0: continue
-				actor = tower_nodes[entity.id]
+				if entity.hp <= 0: continue
+				actor = entity.node
 			else:
 				if not entity.visible: continue
 				actor = entity
@@ -342,7 +317,7 @@ func _select_at(mouse: Vector2) -> void:
 			inspected_target = info.id
 			inspected_type = info.entity_type
 	inspected = info
-	_sync_actors()
+	_show_selection()
 	_update_hud()
 
 func _update_inspection(mouse: Vector2 = Vector2(-1, -1)) -> void:
@@ -441,13 +416,3 @@ func _load_profile() -> void:
 		for key in profile:
 			if data.get(key) is float or data.get(key) is int:
 				profile[key] = maxi(Rules.MIN_ELO if key == "elo" else 0, int(data[key]))
-
-func _material(color: Color) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if color.a < 1:
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return mat
-

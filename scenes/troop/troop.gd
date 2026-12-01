@@ -1,11 +1,12 @@
 extends CharacterBody3D
 ## A troop runs itself; the match calls tick() each step. Each tick it:
 ##   1. Waits at its base until the lane's spawn cell is free.
-##   2. Attacks the first enemy troop within `reach` cells ahead.
+##   2. Attacks the nearest enemy tower within `tower_reach` (sappers only),
+##      else the first enemy troop within `reach` cells ahead.
 ##   3. Attacks the enemy base once it is within reach.
 ##   4. Otherwise steps into the next free cell, sliding between cell centres.
 
-## Emitted for each blow at an enemy troop (main shows the shot).
+## Emitted for each blow at an enemy troop or tower (main shows the shot).
 signal attacked(troop: Node3D, at: Vector3)
 ## Emitted for each blow at the enemy base; the match lowers its health.
 signal attacked_base(troop: Node3D, amount: float)
@@ -13,6 +14,9 @@ signal attacked_base(troop: Node3D, amount: float)
 const Rules = preload("res://game/duel_rules.gd")
 const FIRST_ATTACK_DELAY := 0.1
 const TEAM_COLORS := [Color("809ab5"), Color("b3827c")]
+
+## Attacks enemy towers, before troops (set on the Sapper scene).
+@export var attacks_towers := false
 
 var id := -1
 var side := -1
@@ -30,6 +34,11 @@ var slow_factor := 1.0
 ## walking it already holds the cell it is walking into.
 var cell_index := -1
 var lane: RefCounted
+## func(side, position, reach) -> the nearest enemy tower node or null. The
+## match sets it.
+var find_tower: Callable
+var tower_reach := 0.0
+var tower_damage := 0.0
 
 ## 0..1 through the current step between two cell centres (1 = standing).
 var _step := 1.0
@@ -52,6 +61,8 @@ func setup(troop_lane: RefCounted, troop_id: int, troop_side: int, troop_kind: S
 	speed = stats.speed
 	attack_interval = stats.interval
 	reach = maxi(1, int(stats.range / lane.cell_length))
+	tower_reach = stats.structure_range
+	tower_damage = damage * stats.tower_mult
 	health.reset(stats.hp * multiplier, stats.hp * multiplier)
 	_apply_team()
 	position = lane.points[lane.base_index(side)]
@@ -67,12 +78,13 @@ func tick(dt: float) -> void:
 	if _step < 1.0:
 		_walk(dt)
 		return
+	var tower: Node3D = find_tower.call(side, position, tower_reach) if attacks_towers else null
+	if tower != null:
+		_hit(tower, tower_damage)
+		return
 	var enemy: Node3D = lane.enemy_ahead(side, cell_index, reach)
 	if enemy != null:
-		if cooldown <= 0.0:
-			cooldown = attack_interval
-			attacked.emit(self, enemy.position)
-			enemy.health.take_damage(damage, {"side": side})
+		_hit(enemy, damage)
 		return
 	if lane.steps_to_enemy_base(side, cell_index) <= reach:
 		if cooldown <= 0.0:
@@ -86,6 +98,12 @@ func tick(dt: float) -> void:
 		_to = lane.points[next]
 		_step = 0.0
 		_walk(dt)
+
+func _hit(target: Node3D, amount: float) -> void:
+	if cooldown > 0.0: return
+	cooldown = attack_interval
+	attacked.emit(self, target.position)
+	target.health.take_damage(amount, {"side": side})
 
 ## A frost hit: movement drops by `amount` (0.45 = 45% slower) for `seconds`.
 func apply_slow(amount: float, seconds: float) -> void:

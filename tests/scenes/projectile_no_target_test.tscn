@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/scenes/projectile_no_target_test.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/troop/troop.tscn" id="2_troop"]
+
+[node name="ProjectileTest" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.819, -0.574, 0, 0.574, 0.819, -3, 5, 7)
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.819, -0.574, 0, 0.574, 0.819, 0, 5, 0)
+
+[node name="Target" parent="." groups=["red"] instance=ExtResource("2_troop")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)

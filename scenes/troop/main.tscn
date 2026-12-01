@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://dotosys4g6ndm" path="res://game/duel_main.gd" id="1_3lgeb"]
 [ext_resource type="PackedScene" uid="uid://bu5ndgc62by8o" path="res://scenes/ui/hud.tscn" id="2_3lgeb"]
 [ext_resource type="PackedScene" uid="uid://cjj2to046kq48" path="res://levels/duel_01.tscn" id="3_board"]
-[ext_resource type="Texture2D" uid="uid://bkx8bske224rq" path="res://level/grass2.png" id="4_asngm"]
+[ext_resource type="Texture2D" uid="uid://bkx8bske224rq" path="res://board/grass2.png" id="4_asngm"]
 [ext_resource type="PackedScene" path="res://scenes/audio/duel_sounds.tscn" id="5_duel_sounds"]
 [ext_resource type="PackedScene" uid="uid://d1pg77lgexnsr" path="res://scenes/troop/troop.tscn" id="5_soldier"]
 [ext_resource type="PackedScene" uid="uid://os1jgslw78vs" path="res://scenes/troop/runner.tscn" id="6_runner"]
@@ -140,7 +140,7 @@ environment = SubResource("Environment_sip88")
 
 [node name="HUD" parent="CanvasLayer" unique_id=1440360327 instance=ExtResource("2_3lgeb")]
 
-[node name="DuelSounds" parent="." instance=ExtResource("5_duel_sounds")]
+[node name="DuelSounds" parent="." unique_id=455187571 instance=ExtResource("5_duel_sounds")]
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=546528599]
 transform = Transform3D(0.9999999, 0, 0, 0, 0.4999999, 0.8660255, 0, -0.8660253, 0.49999988, 0, 19.836397, 15.867472)
