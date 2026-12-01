@@ -91,22 +91,21 @@ func get_troop(id: int) -> Dictionary:
 func combat_active() -> bool:
 	return phase == "battle" and time_scale > 0.0
 
-## A tower's projectile touched troop `troop_id`. The projectile says what it
-## carries (`hit` from Projectile.payload(): side, tower_id, damage, and
-## optional splash / slow / slow_time set by its modifiers); the match applies
-## it and keeps score. Returns false when the hit no longer counts (the troop
+## A tower's projectile touched troop `troop_id`. `shot` is that projectile's
+## own ProjectileStats (side, tower_id, damage, and the splash_radius / slow /
+## slow_time its modifiers set); the match applies it and keeps score. Returns false when the hit no longer counts (the troop
 ## is gone or the battle is not running) so the projectile can fly on.
-func apply_hit(troop_id: int, hit: Dictionary) -> bool:
+func apply_hit(troop_id: int, shot: Resource) -> bool:
 	var target := get_troop(troop_id)
 	if target.is_empty() or target.hp <= 0 or phase != "battle": return false
-	var side: int = hit.side
-	var damage: float = hit.damage
-	var tower := get_tower(int(hit.get("tower_id", -1))) # may be sold or destroyed mid-flight
-	if float(hit.get("slow", 0.0)) > 0.0:
-		target.slow = float(hit.get("slow_time", 2.0))
-		target.slow_factor = 1.0 - float(hit.slow)
+	var side: int = shot.side
+	var damage: float = shot.damage
+	var tower := get_tower(shot.tower_id) # may be sold or destroyed mid-flight
+	if shot.slow > 0.0:
+		target.slow = shot.slow_time
+		target.slow_factor = 1.0 - shot.slow
 	var victims: Array = [target]
-	var splash := float(hit.get("splash", 0.0))
+	var splash: float = shot.splash_radius
 	if splash > 0.0:
 		var impact: Vector3 = target.position
 		_event({"type": "explosion", "from": tower.get("position", impact), "to": impact, "side": side})

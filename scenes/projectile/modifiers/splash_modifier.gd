@@ -8,7 +8,7 @@ func _init(value: float = 2.0) -> void:
 	radius = value
 
 
-func apply(projectile: Node) -> void:
-	projectile.splash_radius = radius
-	projectile.color = Color("d9874e")
-	projectile.size = 0.34
+func apply(stats: Resource) -> void:
+	stats.splash_radius = radius
+	stats.color = Color("d9874e")
+	stats.size = 0.34

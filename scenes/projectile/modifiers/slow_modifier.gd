@@ -11,7 +11,7 @@ func _init(value: float = 0.45, seconds: float = 2.0) -> void:
 	duration = seconds
 
 
-func apply(projectile: Node) -> void:
-	projectile.slow = amount
-	projectile.slow_time = duration
-	projectile.color = Color("a9d8f5")
+func apply(stats: Resource) -> void:
+	stats.slow = amount
+	stats.slow_time = duration
+	stats.color = Color("a9d8f5")

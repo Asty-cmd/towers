@@ -108,7 +108,7 @@ The game follows a Model-View-Controller split:
 - It tells friend from foe by groups (`game/teams.gd`).
 - It fires a projectile (`scenes/projectile/`) that homes in on the target.
 
-When the projectile's area touches a troop's hitbox, it calls `DuelMatch.apply_hit`. Splash and slow effects are `ProjectileModifier` commands that `modifier_factory.gd` attaches to each tower's shots.
+When the projectile's area touches a troop's hitbox, it passes its own `ProjectileStats` resource (local to the scene, so every shot has a private copy) to `DuelMatch.apply_hit`. Splash and slow effects are `ProjectileModifier` commands that `modifier_factory.gd` attaches to each tower; when it fires, they edit the new shot's stats.
 
 ## Validation
 

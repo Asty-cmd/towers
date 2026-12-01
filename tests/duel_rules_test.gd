@@ -1,6 +1,7 @@
 extends SceneTree
 const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
+const ProjectileStats = preload("res://scenes/projectile/projectile_stats.gd")
 const BoardScene = preload("res://levels/duel_01.tscn")
 ## The painted level every model test plays on (injected into each Match).
 var board: Node
@@ -73,7 +74,7 @@ func _initialize() -> void:
 	var hp: float = m.troops[0].hp
 	# Tower nodes fire projectiles; a projectile reaching a troop calls apply_hit.
 	# (tests/combat_scene_test.gd covers the physics side.)
-	check(m.apply_hit(m.troops[0].id, {"tower_id": m.towers[0].id, "side": 0, "damage": m.tower_damage(m.towers[0])}) and m.troops[0].hp == hp - 12.0, "tower projectile hits damage incoming opposing troops")
+	check(m.apply_hit(m.troops[0].id, _hit(m, m.towers[0])) and m.troops[0].hp == hp - 12.0, "tower projectile hits damage incoming opposing troops")
 	m = fresh()
 	m.buy_tower(0,"sentry",Vector2i(-2,1))
 	m.skip_prep()
@@ -537,13 +538,17 @@ func _board_tests() -> void:
 	print_test_summary("BOARD", start_checks, start_failures)
 
 # --- DuelMatch.apply_hit (what a projectile does when it lands) ---------------
-# Decision table over the payload: plain / splash / slow, plus the cases where
-# a hit must not count.
+# Decision table over the shot's stats: plain / splash / slow, plus the cases
+# where a hit must not count.
 
-func _hit(m: RefCounted, tower: Dictionary, extra: Dictionary = {}) -> Dictionary:
-	var payload := {"tower_id": tower.id, "side": tower.side, "damage": m.tower_damage(tower)}
-	payload.merge(extra, true)
-	return payload
+## A ProjectileStats as `tower` would fire it; `extra` overrides fields by name.
+func _hit(m: RefCounted, tower: Dictionary, extra: Dictionary = {}) -> Resource:
+	var shot := ProjectileStats.new()
+	shot.tower_id = tower.id
+	shot.side = tower.side
+	shot.damage = m.tower_damage(tower)
+	for field in extra: shot.set(field, extra[field])
+	return shot
 
 func _projectile_hit_tests() -> void:
 	var start_checks := checks
@@ -579,7 +584,7 @@ func _projectile_hit_tests() -> void:
 	var far_hp: float = far.hp
 	var friend_hp: float = friend.hp
 	m.events.clear()
-	check(m.apply_hit(target.id, _hit(m, tower, {"splash": 2.0})), "a splash payload counts")
+	check(m.apply_hit(target.id, _hit(m, tower, {"splash_radius": 2.0})), "a splash payload counts")
 	check(target.hp < hp and bystander.hp < bystander_hp, "splash damages enemy troops within the radius")
 	check(far.hp == far_hp and friend.hp == friend_hp, "splash spares troops outside the radius and friendly troops")
 	var exploded := false
@@ -590,11 +595,11 @@ func _projectile_hit_tests() -> void:
 	check(m.apply_hit(bystander.id, _hit(m, tower, {"damage": 999.0})) and m.get_troop(bystander.id).is_empty(), "a lethal hit removes the troop")
 	check(tower.kills == 1 and m.players[0].kills == kills + 1 and m.players[0].money == money + Rules.TROOPS.soldier.bounty, "lethal hits credit the tower kill and the bounty")
 	hp = target.hp
-	var payload := _hit(m, tower)
+	var shot := _hit(m, tower)
 	m.sell_tower(0, tower.id)
-	check(m.apply_hit(target.id, payload) and target.hp < hp, "a projectile still lands after its tower is sold")
+	check(m.apply_hit(target.id, shot) and target.hp < hp, "a projectile still lands after its tower is sold")
 	m.phase = "ended"
-	check(not m.apply_hit(target.id, payload), "hits do not count after the match ends")
+	check(not m.apply_hit(target.id, shot), "hits do not count after the match ends")
 	print_test_summary("PROJECTILE HITS", start_checks, start_failures)
 
 # --- DuelMatch.target_score (which enemy a tower shoots) ----------------------
@@ -626,12 +631,19 @@ func _modifier_tests() -> void:
 	var Factory = load("res://scenes/projectile/modifier_factory.gd")
 	check(Factory.for_tower(Rules.TOWERS.sentry).is_empty() and Factory.for_tower(Rules.TOWERS.sniper).is_empty(), "plain towers carry no modifiers")
 	check(Factory.for_tower(Rules.TOWERS.cannon).size() == 1 and Factory.for_tower(Rules.TOWERS.frost).size() == 1, "cannon and frost each carry one modifier")
-	var shot = load("res://scenes/projectile/projectile.tscn").instantiate()
+	var shot := ProjectileStats.new()
 	for modifier in Factory.for_tower(Rules.TOWERS.cannon): modifier.apply(shot)
-	check(shot.payload().splash == Rules.TOWERS.cannon.splash and shot.payload().slow == 0.0, "the splash modifier sets the splash radius only")
-	shot.free()
-	shot = load("res://scenes/projectile/projectile.tscn").instantiate()
+	check(shot.splash_radius == Rules.TOWERS.cannon.splash and shot.slow == 0.0, "the splash modifier sets the splash radius only")
+	shot = ProjectileStats.new()
 	for modifier in Factory.for_tower(Rules.TOWERS.frost): modifier.apply(shot)
-	check(shot.payload().slow == Rules.TOWERS.frost.slow and shot.payload().slow_time == 2.0 and shot.payload().splash == 0.0, "the slow modifier sets the slow amount and duration only")
-	shot.free()
+	check(shot.slow == Rules.TOWERS.frost.slow and shot.slow_time == 2.0 and shot.splash_radius == 0.0, "the slow modifier sets the slow amount and duration only")
+	# Each projectile carries its own stats (Local To Scene), so modifying one
+	# shot never changes another, nor the scene file's defaults.
+	var ProjectileScene = load("res://scenes/projectile/projectile.tscn")
+	var first = ProjectileScene.instantiate()
+	var second = ProjectileScene.instantiate()
+	for modifier in Factory.for_tower(Rules.TOWERS.cannon): modifier.apply(first.stats)
+	check(first.stats != second.stats and second.stats.splash_radius == 0.0, "each projectile instance has its own stats copy")
+	first.free()
+	second.free()
 	print_test_summary("PROJECTILE MODIFIERS", start_checks, start_failures)
