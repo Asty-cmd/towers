@@ -15,7 +15,6 @@ const Rules = preload("res://game/duel_rules.gd")
 @onready var tip_label: Label = $TipLabel
 @onready var upgrade_button: Button = $UpgradeButton
 @onready var sell_button: Button = $SellButton
-@onready var target_button: Button = $TargetButton
 @onready var troop_detail_label: Label = $TroopDetailLabel
 @onready var troop_detail_stats: Label = $TroopDetailStats
 @onready var troop_description: Label = $TroopDescription
@@ -64,7 +63,6 @@ func _show_details(state: HudState) -> void:
 	var tower := state.selected
 	upgrade_button.visible = not tower.is_empty()
 	sell_button.visible = upgrade_button.visible
-	target_button.visible = upgrade_button.visible
 	tip_label.visible = tower.is_empty()
 	if not tower.is_empty():
 		var level: int = tower.level
@@ -75,8 +73,6 @@ func _show_details(state: HudState) -> void:
 		upgrade_button.disabled = level >= Rules.MAX_LEVEL or state.money < cost or state.paused
 		sell_button.text = "Sell +$%d" % Rules.sell_value(tower.invested)
 		sell_button.disabled = state.paused
-		target_button.text = "Target: %s" % tower.target
-		target_button.disabled = state.paused
 	elif not state.building.is_empty():
 		detail_label.text = "Placing %s" % Rules.TOWERS[state.building].name
 		detail_stats.text = "Green = valid / Red = blocked / Left half only"

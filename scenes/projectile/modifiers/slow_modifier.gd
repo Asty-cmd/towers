@@ -11,7 +11,9 @@ func _init(value: float = 0.45, seconds: float = 2.0) -> void:
 	duration = seconds
 
 
-func apply(stats: Resource) -> void:
-	stats.slow = amount
-	stats.slow_time = duration
+func style(stats: Resource) -> void:
 	stats.color = Color("a9d8f5")
+
+
+func on_hit(_projectile: Node3D, troop: Node3D) -> void:
+	troop.apply_slow(amount, duration)

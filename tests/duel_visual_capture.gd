@@ -32,7 +32,7 @@ func capture() -> void:
 		game._consume_events()
 		game.effects.advance(0.05)
 		if i % 50 == 0: await process_frame
-	game._sync_actors()
+	game._show_selection()
 	game.tower_kind = "sentry"
 	game._update_hud()
 	game.hud.toast.hide()
@@ -51,7 +51,7 @@ func capture() -> void:
 		target = game.match_model.troops[-1]
 		target.position = Vector3(5, 0.5, 0.9)
 		target.health.take_damage(10.0)
-		game._sync_actors()
+		game._show_selection()
 	var mouse: Vector2 = game.camera.unproject_position(target.position)
 	game._update_inspection(mouse)
 	game._update_hud()

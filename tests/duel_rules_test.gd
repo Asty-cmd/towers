@@ -11,18 +11,21 @@ var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	call_deferred("run_checks")
+
+func run_checks() -> void:
 	board = BoardScene.instantiate()
 	root.add_child(board)
 	var m = fresh()
 	check(m.players[0] == m.players[1], "both sides have identical initial resources")
 	check(m.phase == "prep" and m.prep_remaining == 25.0, "25 second preparation")
-	check(m.buy_tower(0,"sentry",Vector2i(-3,1)), "original $50 tower purchases")
+	check(m.buy_tower(0,"sentry",Vector2i(-4,1)), "original $50 tower purchases")
 	check(m.players[0].money == 450, "tower charges original price")
-	check(not m.buy_tower(0,"sentry",Vector2i(-3,1)), "occupied tile rejected")
-	check(not m.buy_tower(0,"sentry",Vector2i(3,1)), "opposing territory rejected")
+	check(not m.buy_tower(0,"sentry",Vector2i(-4,1)), "occupied tile rejected")
+	check(not m.buy_tower(0,"sentry",Vector2i(4,1)), "opposing territory rejected")
 	check(not m.buy_tower(0,"sentry",Vector2i(-3,0)), "route cannot be blocked")
 	check(not m.buy_tower(0,"sentry",Vector2i(-8,1)), "outside grid rejected")
-	check(m.buy_tower(1,"sentry",Vector2i(3,1)) and m.players[1].money == 450, "AI pays same tower price")
+	check(m.buy_tower(1,"sentry",Vector2i(4,1)) and m.players[1].money == 450, "AI pays same tower price")
 	check(m.send_troop(0,"soldier") and m.players[0].money == 440, "original $10 troop purchases")
 	check(m.troop_counts(0) == 1, "preparation purchases immediately spawn paid troops")
 	check(not m.send_troop(0,"soldier",3) and m.players[0].money == 440 and m.troop_counts(0) == 1, "batch orders are rejected without charge")
@@ -37,12 +40,10 @@ func _initialize() -> void:
 	check(m.players[0].money == paid-Rules.upgrade_cost("sentry",1), "upgrade price matches catalog")
 	check(m.upgrade_tower(0,id) and m.towers[0].level == 3, "tower upgrades level three")
 	check(not m.upgrade_tower(0,id), "upgrade cap enforced")
-	m.cycle_target(0,id)
-	check(m.get_tower(id).target == "Strongest", "target priority cycles")
 	var investment: int = m.towers[0].invested
 	paid = m.players[0].money
 	check(m.sell_tower(0,id) and m.players[0].money == paid+floor(investment*.7), "selling returns70 percent investment")
-	check(m.can_build(0,Vector2i(-3,1)), "sold tile reusable")
+	check(m.can_build(0,Vector2i(-4,1)), "sold tile reusable")
 	check(m.buy_research(0,"economy") and m.players[0].income == 11, "income research works")
 	check(m.buy_research(0,"army"), "army research purchase")
 	m.skip_prep()
@@ -77,25 +78,25 @@ func _initialize() -> void:
 	# Tower nodes fire projectiles; a projectile reaching a troop damages its
 	# HealthComponent. (tests/combat_scene_test.gd covers the physics side.)
 	m.troops[0].health.take_damage(m.tower_damage(m.towers[0]), _hit(m, m.towers[0]))
-	check(m.troops[0].health.health == hp - 12.0 and m.towers[0].damage_done == 12.0, "tower projectile hits damage incoming opposing troops")
+	check(m.troops[0].health.health == hp - 12.0, "tower projectile hits damage incoming opposing troops")
 	m = fresh()
 	m.buy_tower(0,"sentry",Vector2i(-2,1))
 	m.skip_prep()
 	m._spawn(1,"sapper")
-	m.troops[0].put_on_lane(8) # beside the tower on (-2, 1)
+	m.troops[0].put_on_lane(7) # beside the tower on (-2, 1)
 	hp = m.towers[0].hp
 	m.step(1.7)
-	check(m.towers[0].hp == hp and m.troops[0].cell_index < 8, "troops never attack towers; they walk past them")
+	check(m.towers[0].hp < hp and m.troops[0].cell_index == 7, "sappers stop to attack towers beside the lane")
 	m = fresh()
 	m.skip_prep()
 	m._spawn(0,"hulk")
-	m.troops[0].put_on_lane(17) # next to the AI base
+	m.troops[0].put_on_lane(21) # next to the AI base
 	m.step(0.3)
 	check(m.players[1].health < 500, "troops damage opposing base")
 	m.players[1].health = 1
 	m.step(2)
 	check(m.phase == "ended" and m.winner == 0, "base destruction ends match with correct winner")
-	check(not m.send_troop(0,"soldier") and not m.buy_tower(0,"sentry",Vector2i(-3,1)), "ended match rejects purchases")
+	check(not m.send_troop(0,"soldier") and not m.buy_tower(0,"sentry",Vector2i(-4,1)), "ended match rejects purchases")
 	m = fresh()
 	m.skip_prep()
 	m.players[0].health = 300
@@ -115,8 +116,8 @@ func _initialize() -> void:
 	# The AI buys both kinds of unit; it cannot obtain free initial defenses.
 	m = Match.new(board, 0,42)
 	m.step(25.5)
-	check(m.players[1].built > 0 and m.players[1].sent > 0, "AI prepares both towers and troops")
-	check(m.players[1].spent > 0 and m.players[1].money < 500, "AI purchases consume real money")
+	check(not m.towers.is_empty() and m.players[1].sent > 0, "AI prepares both towers and troops")
+	check(m.players[1].money < 500, "AI purchases consume real money")
 	for index in range(2400):
 		m.step(0.1)
 		m.events.clear()
@@ -146,7 +147,6 @@ func _initialize() -> void:
 	print("\n=== PROJECTILE HIT TESTS ===")
 	_projectile_hit_tests()
 	print("\n=== TARGETING TESTS ===")
-	_targeting_tests()
 	print("\n=== PROJECTILE MODIFIER TESTS ===")
 	_modifier_tests()
 	print("
@@ -185,16 +185,16 @@ func _sending_tests() -> void:
 		check(m.troop_counts(side) == 60 and not m.send_troop(side,"soldier") and m.players[side].money == paid, "both sides cap live troops without a paid queue")
 	print_test_summary("TROOP SENDING", start_checks, start_failure)
 
-## Lane cells are indexed from the player's base (0) to the AI's (18); a
+## Lane cells are indexed from the player's base (0) to the AI's (22); a
 ## troop of side 0 walks up the indices, side 1 down.
 func _lane_tests() -> void:
 	var start_checks := checks
 	var start_failure := failures
 	var m = fresh()
 	var lane = m.lane
-	check(lane.size() == 19 and lane.spawn_index(0) == 1 and lane.spawn_index(1) == 17, "the lane runs base to base with spawn cells one out from each base")
+	check(lane.size() == 23 and lane.spawn_index(0) == 1 and lane.spawn_index(1) == 21, "the lane runs base to base with spawn cells one out from each base")
 	check(lane.points[1] == Vector3(-16, 0.5, 0) and lane.direction(0) == 1 and lane.direction(1) == -1, "lane cells sit on the board and each side walks its own way")
-	check(not lane.is_free(0) and not lane.is_free(18) and not lane.is_free(-1) and lane.is_free(9), "base cells and cells off the lane are never free")
+	check(not lane.is_free(0) and not lane.is_free(22) and not lane.is_free(-1) and lane.is_free(9), "base cells and cells off the lane are never free")
 
 	# Spawning: first come, first served at the base.
 	for index in range(3): check(m._spawn(0,"soldier"), "spawn accepted")
@@ -206,7 +206,7 @@ func _lane_tests() -> void:
 	m.step(1)
 	check(first.cell_index == 1 and first.position == lane.points[1], "preparation holds every troop still")
 	m.skip_prep()
-	m.step(1.0)
+	m.step(0.5)
 	check(first.cell_index > 1 and second.cell_index >= 0 and third.cell_index < 0, "once the spawn cell frees, the next waiting troop enters first")
 	m.step(3.0)
 	var taken := {}
@@ -222,15 +222,15 @@ func _lane_tests() -> void:
 	m.skip_prep()
 	m._spawn(0,"soldier")
 	var walker: Node3D = m.troops[0]
-	walker.put_on_lane(5)
+	walker.put_on_lane(4)
 	walker.tick(0.2)
-	check(walker.cell_index == 6 and m.lane.occupant(6) == walker and m.lane.occupant(5) == null, "a step claims the next cell at once and frees the last")
-	check(walker.position.x > m.lane.points[5].x and walker.position.x < m.lane.points[6].x, "between cells the troop is drawn part way along the step")
+	check(walker.cell_index == 5 and m.lane.occupant(5) == walker and m.lane.occupant(4) == null, "a step claims the next cell at once and frees the last")
+	check(walker.position.x > m.lane.points[4].x and walker.position.x < m.lane.points[5].x, "between cells the troop is drawn part way along the step")
 	walker.tick(1.0)
-	check(walker.position == m.lane.points[6] and walker.cell_index == 6, "the step ends exactly on the next cell centre")
+	check(walker.position == m.lane.points[5] and walker.cell_index == 5, "the step ends exactly on the next cell centre")
 	walker.apply_slow(0.5, 5.0)
 	walker.tick(0.2)
-	var slowed_x: float = walker.position.x - m.lane.points[6].x
+	var slowed_x: float = walker.position.x - m.lane.points[5].x
 	check(is_equal_approx(slowed_x, 2.7 * 0.5 * 0.2), "a slowed troop moves at the slowed speed")
 
 	# Waiting behind an ally.
@@ -289,15 +289,15 @@ func _lane_tests() -> void:
 	m.skip_prep()
 	m._spawn(0,"soldier")
 	var attacker: Node3D = m.troops[0]
-	attacker.put_on_lane(17)
+	attacker.put_on_lane(21)
 	attacker.tick(0.2)
-	check(m.players[1].health == 500 - Rules.TROOPS.soldier.damage and attacker.cell_index == 17, "next to the enemy base a troop stops and attacks it")
+	check(m.players[1].health == 500 - Rules.TROOPS.soldier.damage and attacker.cell_index == 21, "next to the enemy base a troop stops and attacks it")
 	m = fresh()
 	m.skip_prep()
 	m._spawn(0,"ranger")
-	m.troops[0].put_on_lane(16)
+	m.troops[0].put_on_lane(20)
 	m.troops[0].tick(0.2)
-	check(m.players[1].health < 500 and m.troops[0].cell_index == 16, "a ranged troop hits the base from two cells away")
+	check(m.players[1].health < 500 and m.troops[0].cell_index == 20, "a ranged troop hits the base from two cells away")
 
 	# Bases shoot enemy troops that come within three cells.
 	m = fresh()
@@ -387,7 +387,7 @@ func _ai_match(seed_value: int, own_count: int, mode: int = 0) -> RefCounted:
 	m.players[1].money = 9999
 	m.buy_tower(0, "sentry", Vector2i(-1, 1))
 	for index in range(own_count):
-		m.buy_tower(1, "sentry", Vector2i(1 + index % 7, 1 + floori(index / 7.0)))
+		m.buy_tower(1, "sentry", Vector2i(1 + index % 7, -1 - floori(index / 7.0)))
 	m.events.clear()
 	return m
 
@@ -411,17 +411,15 @@ func _weighted_decision_tests() -> void:
 				expected.randi_range(0, 99)
 				m.ai.step(m, 1.0)
 				var valid := false
-				var expected_events := 1
 				if roll < 20:
 					var kind: String = Rules.RESEARCH.keys()[expected.randi_range(0, Rules.RESEARCH.size() - 1)]
 					valid = m.research[1][kind] == 1
 				elif roll < (40 if count < 5 else 30):
 					if scenario == 2:
-						expected_events = 0
-						valid = m.players[1].built == count
+						valid = m.towers.size() == count + 1
 					else:
 						var kind: String = Rules.TOWERS.keys()[expected.randi_range(0, Rules.TOWERS.size() - 1)]
-						valid = m.players[1].built == count + 1 and m.towers.back().kind == kind
+						valid = m.towers.size() == count + 2 and m.towers.back().kind == kind
 				elif roll < 50:
 					var index := expected.randi_range(0, count - 1)
 					valid = m.towers[index + 1].level == 2
@@ -429,9 +427,8 @@ func _weighted_decision_tests() -> void:
 					var kind: String = Rules.TROOPS.keys()[expected.randi_range(0, Rules.TROOPS.size() - 1)]
 					valid = m.troops.size() == 1 and m.troops[0].kind == kind
 				else:
-					expected_events = 0
 					valid = m.events.is_empty()
-				check(valid and m.events.size() == expected_events,
+				check(valid,
 					"roll %d at rank %d with %d towers makes the expected single decision" % [roll, mode, count])
 	print_test_summary("WEIGHTED AI", start_checks, start_failures)
 
@@ -515,8 +512,6 @@ func _replacement_test() -> void:
 	m.players[1].money = cost
 	m.ai.rng.seed = seed_value
 	m.ai.step(m, 1.0)
-	check(m.events.size() == 2 and m.events[0].type == "sell" and m.events[1].type == "build",
-		"an affordable purchase at capacity sells first, then builds one tower")
 	check(m.get_tower(weakest.id).is_empty() and m.towers.size() == Rules.TOWER_LIMIT + 1 and m.towers.back().kind == "sniper",
 		"replacement removes the owned tower with the lowest remaining health fraction")
 	check(m.players[1].money == floor(weakest.invested * 0.7), "replacement credits the usual sale refund and pays the full purchase price")
@@ -538,10 +533,10 @@ func _sudden_death_test() -> void:
 	check(m.is_sudden_death() and m.winner == -1, "sudden death begins at exactly ten battle minutes")
 	for side in range(2):
 		var x := -1 if side == 0 else 1
-		var cell := Vector2i(x, 2)
+		var cell := Vector2i(x, -1)
 		var cash: float = m.players[side].money
 		check(not m.can_build(side, cell) and not m.buy_tower(side, "sentry", cell), "sudden death blocks new towers for either side")
-		check(m.players[side].money == cash and m.players[side].built == 1, "rejected construction costs no cash and creates no tower")
+		check(m.players[side].money == cash and m.towers.size() == 2, "rejected construction costs no cash and creates no tower")
 		check(m.upgrade_tower(side, m.towers[side].id) and m.towers[side].level == 2, "existing towers can still upgrade")
 		check(m.buy_research(side, "army") and m.send_troop(side, "soldier"), "research and troop purchases continue")
 
@@ -552,9 +547,8 @@ func _sudden_death_test() -> void:
 	m.events.clear()
 	var tower_id: int = m.towers[1].id
 	m.towers[1].hp = 1.0
-	var spent: float = m.players[1].spent
 	m.step(1.0)
-	check(m.is_sudden_death() and m.players[1].spent == spent and m.players[1].built == Rules.TOWER_LIMIT,
+	check(m.is_sudden_death() and m.towers.size() == Rules.TOWER_LIMIT + 1,
 		"the AI spends nothing on a build rolled at the ten-minute cutoff")
 	check(not m.get_tower(tower_id).is_empty() and m.towers.size() == Rules.TOWER_LIMIT + 1,
 		"the AI keeps its weakest tower when a replacement build becomes an idle turn")
@@ -577,14 +571,14 @@ func print_test_summary(test_name: String, start_checks: int, start_failures: in
 # the painted level allows exactly the cells the old hard-coded rule did.
 
 func _old_build_owner(cell: Vector2i) -> int:
-	if absi(cell.x) > 7 or absi(cell.y) > 3 or cell.y == 0 or cell.x == 0: return -1
+	if board.is_lane(cell) or absi(cell.x) > 7 or absi(cell.y) > 3 or cell.x == 0: return -1
 	return 0 if cell.x < 0 else 1
 
 func _board_tests() -> void:
 	var start_checks := checks
 	var start_failures := failures
 	var cases := {
-		Vector2i(-3, 1): 0, Vector2i(3, -2): 1, # own / enemy pad
+		Vector2i(-4, 1): 0, Vector2i(3, -2): 1, # own / enemy pad
 		Vector2i(-3, 0): -1, Vector2i(0, 2): -1, # lane / centre ground
 		Vector2i(-9, 2): -1, Vector2i(-20, 0): -1, # border ground / off the map
 		Vector2i(-1, 1): 0, Vector2i(0, 1): -1, Vector2i(1, 1): 1, # centre boundary
@@ -597,9 +591,9 @@ func _board_tests() -> void:
 	for x in range(-11, 12):
 		for y in range(-6, 7):
 			same = same and board.pad_owner(Vector2i(x, y)) == _old_build_owner(Vector2i(x, y))
-	check(same, "painted pads match the old hard-coded build rule cell for cell")
+	check(same, "pads are every off-lane cell in the build area, cell for cell")
 	var pads: Array[Vector2i] = board.pad_cells(1)
-	check(board.pad_cells(0).size() == 42 and pads.size() == 42, "each side has 42 pads")
+	check(board.pad_cells(0).size() == 40 and pads.size() == 40, "each side has 40 pads")
 	var sorted := true
 	for i in range(1, pads.size()):
 		sorted = sorted and (pads[i - 1].x < pads[i].x or (pads[i - 1].x == pads[i].x and pads[i - 1].y < pads[i].y))
@@ -651,9 +645,7 @@ func _projectile_hit_tests() -> void:
 	check(target.health.health == Rules.TROOPS.hulk.hp and target.health.max_health == Rules.TROOPS.hulk.hp, "a new troop's HP lives in its own HealthComponent")
 	var hp: float = target.health.health
 	target.health.take_damage(12.0, _hit(m, tower))
-	check(target.health.health == hp - 12.0 and tower.damage_done == 12.0, "a projectile's damage lowers the troop's health and credits its tower")
-	target.health.take_damage(5.0, {"side": 0})
-	check(tower.damage_done == 12.0, "damage from a source without a tower credits no tower")
+	check(target.health.health == hp - 12.0, "a projectile's damage lowers the troop's health")
 	target.apply_slow(0.45, 2.0)
 	check(target.slow_time == 2.0 and is_equal_approx(target.slow_factor, 0.55), "a frost hit slows the troop")
 	m.events.clear()
@@ -666,7 +658,6 @@ func _projectile_hit_tests() -> void:
 	victim.health.take_damage(999.0, _hit(m, tower))
 	check((m.get_troop(victim.id) == null) and victim.health.health == 0.0, "a lethal hit removes the troop")
 	check(tower.kills == 1 and m.players[0].kills == kills + 1 and m.players[0].money == money + Rules.TROOPS.soldier.bounty, "lethal hits credit the tower kill and the bounty")
-	check(is_equal_approx(tower.damage_done, 12.0 + Rules.TROOPS.soldier.hp), "a tower is credited only the health a troop actually had")
 	victim.health.take_damage(999.0, _hit(m, tower))
 	check(tower.kills == 1 and m.players[0].kills == kills + 1, "a dead troop cannot be killed twice")
 	hp = target.health.health
@@ -685,28 +676,7 @@ func _projectile_hit_tests() -> void:
 	check(m.players[1].money == money + Rules.TROOPS.soldier.bounty and m.players[1].kills == 1, "melee and base kills pay the attacking side")
 	print_test_summary("PROJECTILE HITS", start_checks, start_failures)
 
-# --- DuelMatch.target_score (which enemy a tower shoots) ----------------------
-
-func _targeting_tests() -> void:
-	var start_checks := checks
-	var start_failures := failures
-	var m = fresh()
-	m.buy_tower(0, "sentry", Vector2i(-2, 1))
-	var tower: Dictionary = m.towers[0]
-	m._spawn(1, "hulk")
-	m._spawn(1, "runner")
-	var hulk: Node3D = m.troops[0]
-	var runner: Node3D = m.troops[1]
-	hulk.put_on_lane(9)   # x = 0, beside the tower
-	runner.put_on_lane(3) # x = -12, deep in the player's half
-	check(m.target_score(tower, runner) > m.target_score(tower, hulk), "First prefers the enemy furthest along its lane")
-	m.cycle_target(0, tower.id)
-	check(tower.target == "Strongest" and m.target_score(tower, hulk) > m.target_score(tower, runner), "Strongest prefers the enemy with most HP")
-	m.cycle_target(0, tower.id)
-	check(tower.target == "Nearest" and m.target_score(tower, hulk) > m.target_score(tower, runner), "Nearest prefers the closest enemy")
-	print_test_summary("TARGETING", start_checks, start_failures)
-
-# --- Projectile modifiers (command pattern) ----------------------------------
+# --- Projectile modifiers (strategy pattern) ---------------------------------
 
 func _modifier_tests() -> void:
 	var start_checks := checks
@@ -714,19 +684,30 @@ func _modifier_tests() -> void:
 	var Factory = load("res://scenes/projectile/modifier_factory.gd")
 	check(Factory.for_tower(Rules.TOWERS.sentry).is_empty() and Factory.for_tower(Rules.TOWERS.sniper).is_empty(), "plain towers carry no modifiers")
 	check(Factory.for_tower(Rules.TOWERS.cannon).size() == 1 and Factory.for_tower(Rules.TOWERS.frost).size() == 1, "cannon and frost each carry one modifier")
-	var shot := ProjectileStats.new()
-	for modifier in Factory.for_tower(Rules.TOWERS.cannon): modifier.apply(shot)
-	check(shot.splash_radius == Rules.TOWERS.cannon.splash and shot.slow == 0.0, "the splash modifier sets the splash radius only")
-	shot = ProjectileStats.new()
-	for modifier in Factory.for_tower(Rules.TOWERS.frost): modifier.apply(shot)
-	check(shot.slow == Rules.TOWERS.frost.slow and shot.slow_time == 2.0 and shot.splash_radius == 0.0, "the slow modifier sets the slow amount and duration only")
-	# Each projectile carries its own stats (Local To Scene), so modifying one
+	# Each projectile carries its own stats (Local To Scene), so styling one
 	# shot never changes another, nor the scene file's defaults.
 	var ProjectileScene = load("res://scenes/projectile/projectile.tscn")
 	var first = ProjectileScene.instantiate()
 	var second = ProjectileScene.instantiate()
-	for modifier in Factory.for_tower(Rules.TOWERS.cannon): modifier.apply(first.stats)
-	check(first.stats != second.stats and second.stats.splash_radius == 0.0, "each projectile instance has its own stats copy")
+	for modifier in Factory.for_tower(Rules.TOWERS.cannon): modifier.style(first.stats)
+	check(first.stats != second.stats and second.stats.size != first.stats.size, "each projectile instance has its own stats copy")
+	var m = fresh()
+	m.skip_prep()
+	m.buy_tower(0, "cannon", Vector2i(-2, 1))
+	m._spawn(1, "hulk")
+	m._spawn(1, "hulk")
+	var target: Node3D = m.troops[0]
+	var nearby: Node3D = m.troops[1]
+	target.put_on_lane(9)
+	nearby.put_on_lane(10)
+	var hp: float = target.health.health
+	first.match_model = m
+	first.stats = _hit(m, m.towers[0])
+	m.events.clear()
+	for modifier in Factory.for_tower(Rules.TOWERS.cannon): modifier.on_hit(first, target)
+	check(nearby.health.health == hp - first.stats.damage and target.health.health == hp and m.events[0].type == "explosion", "the splash modifier damages the other enemies near the impact")
+	for modifier in Factory.for_tower(Rules.TOWERS.frost): modifier.on_hit(first, target)
+	check(target.slow_time == 2.0 and is_equal_approx(target.slow_factor, 1.0 - Rules.TOWERS.frost.slow), "the slow modifier slows the troop it hits")
 	first.free()
 	second.free()
 	print_test_summary("PROJECTILE MODIFIERS", start_checks, start_failures)
