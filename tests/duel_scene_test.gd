@@ -74,7 +74,7 @@ func run_checks() -> void:
 	game.hud.send_button.pressed.emit()
 	game.hud.send_button.pressed.emit()
 	check(game.match_model.players[0].money == 420, "Each send press charges exactly one troop")
-	var on_lane: Array = game.match_model.troops.filter(func(troop: Node) -> bool: return troop.is_on_lane() and troop.visible)
+	var on_lane: Array = game.match_model.troops.filter(func(troop: Node) -> bool: return troop.cell_index >= 0 and troop.visible)
 	check(game.match_model.troop_counts(0) == 3 and on_lane.size() == 1, "Rapid repeated sends: one troop takes the spawn cell, the rest queue at the base")
 	var prep_positions: Array = []
 	for troop in game.match_model.troops: prep_positions.append(troop.position)

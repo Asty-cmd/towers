@@ -201,21 +201,21 @@ func _lane_tests() -> void:
 	var first: Node3D = m.troops[0]
 	var second: Node3D = m.troops[1]
 	var third: Node3D = m.troops[2]
-	check(first.is_on_lane() and first.cell_index == 1 and first.visible, "the first troop takes the spawn cell")
-	check(not second.is_on_lane() and not third.is_on_lane() and not second.visible, "later troops wait hidden at the base while the spawn cell is taken")
+	check(first.cell_index >= 0 and first.cell_index == 1 and first.visible, "the first troop takes the spawn cell")
+	check(second.cell_index < 0 and third.cell_index < 0 and not second.visible, "later troops wait hidden at the base while the spawn cell is taken")
 	m.step(1)
 	check(first.cell_index == 1 and first.position == lane.points[1], "preparation holds every troop still")
 	m.skip_prep()
 	m.step(1.0)
-	check(first.cell_index > 1 and second.is_on_lane() and not third.is_on_lane(), "once the spawn cell frees, the next waiting troop enters first")
+	check(first.cell_index > 1 and second.cell_index >= 0 and third.cell_index < 0, "once the spawn cell frees, the next waiting troop enters first")
 	m.step(3.0)
 	var taken := {}
 	var unique := true
 	for troop in m.troops:
-		if not troop.is_on_lane(): continue
+		if troop.cell_index < 0: continue
 		unique = unique and not taken.has(troop.cell_index)
 		taken[troop.cell_index] = true
-	check(unique and third.is_on_lane(), "one troop per lane cell, and the queue drains")
+	check(unique and third.cell_index >= 0, "one troop per lane cell, and the queue drains")
 
 	# Moving: one cell at a time, sliding between cell centres.
 	m = fresh()

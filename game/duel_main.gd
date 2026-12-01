@@ -1,5 +1,4 @@
 extends Node3D
-## The original main scene remains the arena; the match model owns fair rules.
 const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
 const TowerScene = preload("res://scenes/tower/tower.tscn")
@@ -31,13 +30,10 @@ var attack_tones: Dictionary = {}
 var _attack_voice_index := 0
 var _attack_sound_timer := 0.0
 var effects: Node3D
-## Parent for tower projectiles in flight; cleared when a match restarts.
 var projectiles: Node3D
 var tones: Dictionary = {}
 @onready var hud: Control = $CanvasLayer/HUD
 @onready var camera: Camera3D = $Camera3D
-## The level (level/board.gd on a GridMap). Swap the Board node in main.tscn
-## for another painted level and the rules, AI and troop paths follow it.
 @onready var board: GridMap = $Board
 @onready var grid: Node3D = $PlacementGrid
 @onready var preview: MeshInstance3D = $Preview
@@ -53,8 +49,6 @@ func _ready() -> void:
 	hud.show_menu(profile)
 
 func _setup_arena() -> void:
-	# One outline (level/pad_outline.tscn) per buildable cell; PlacementGrid,
-	# Preview and RangeRing themselves are nodes in main.tscn.
 	for cell in board.pad_cells(0):
 		var outline: Node3D = PadOutlineScene.instantiate()
 		outline.position = board.cell_to_world(cell)
@@ -145,9 +139,6 @@ func _consume_events() -> void:
 			if event.type == "shot": _sound_attack(event)
 	match_model.events.clear()
 
-## Creates and removes tower scenes as the match adds and removes towers
-## (main is the factory for tower views). Towers then fight on their own;
-## troop nodes are created by the match and run themselves.
 func _sync_actors() -> void:
 	var alive_towers: Dictionary = {}
 	for tower in match_model.towers:
@@ -291,7 +282,6 @@ func _mouse_cell() -> Vector2i:
 	if hit == null: return Vector2i(999, 999)
 	return board.world_to_cell(hit)
 
-## HUD details for a tower record or a troop node.
 func _entity_info(entity: Variant, type: String) -> Dictionary:
 	if entity == null or (entity is Dictionary and entity.is_empty()): return {}
 	var info: Dictionary = entity.duplicate() if type == "tower" else entity.info()
@@ -348,7 +338,7 @@ func get_inspection_at(mouse: Vector2) -> Dictionary:
 				if not tower_nodes.has(entity.id) or entity.hp <= 0: continue
 				actor = tower_nodes[entity.id]
 			else:
-				if not is_instance_valid(entity) or not entity.is_on_lane() or entity.health.is_dead(): continue
+				if not entity.visible: continue
 				actor = entity
 			if not _actor_screen_rect(actor).has_point(mouse): continue
 			var depth := camera.global_position.distance_squared_to(actor.global_position)

@@ -1,21 +1,14 @@
 
 extends Node3D
-## A placed tower. The match (model) owns its stats, HP and the damage rules;
-## this node runs the tower itself: its Range sphere (Area3D) notices enemy
-## troops entering and leaving, it picks a target with the match's targeting
-## rule, and on its own clock it fires homing projectiles carrying its
-## projectile modifiers. Main only creates and removes tower nodes. Its Health
-## (HealthComponent) mirrors the record's HP, and the HealthBar child listens
-## to it.
+## A placed tower: senses enemy troops in its Range, picks a target and fires
+## homing projectiles. The match owns its stats and HP.
 
-## Emitted for every shot (observer): main plays the attack sound.
+## Emitted for every shot; main plays the attack sound.
 signal fired(tower: Dictionary)
 
 const Rules = preload("res://game/duel_rules.gd")
-const Teams = preload("res://game/teams.gd")
 const ProjectileScene = preload("res://scenes/projectile/projectile.tscn")
 const ModifierFactory = preload("res://scenes/projectile/modifier_factory.gd")
-## Delay before a new tower's first shot.
 const FIRST_SHOT_DELAY := 0.25
 ## Where shots leave the tower, above its base.
 const MUZZLE := Vector3(0, 1.0, 0)
@@ -27,8 +20,6 @@ var projectile_parent: Node
 var cooldown := FIRST_SHOT_DELAY
 ## ProjectileModifiers applied to every shot, rebuilt when kind/level change.
 var modifiers: Array = []
-## Enemy troop nodes currently inside the Range sphere. Untyped: entries can
-## be freed between physics frames and are pruned when targeting.
 var enemies_in_range: Array = []
 
 var _kind := ""
@@ -37,7 +28,6 @@ var _level := 0
 var _selected := false
 var _last_data: Dictionary = {}
 
-## This kind's body mesh in Model (set when the kind is shown).
 var body: MeshInstance3D
 
 @onready var models: Node3D = $Model
@@ -64,7 +54,7 @@ func _process(_delta: float) -> void:
 	if not data.is_empty(): sync(data)
 
 func _physics_process(delta: float) -> void:
-	if match_model == null or _last_data.is_empty() or not match_model.combat_active(): return
+	if not match_model.combat_active(): return
 	cooldown = maxf(0.0, cooldown - delta * match_model.time_scale)
 	if cooldown > 0.0: return
 	var target := pick_target()
@@ -76,16 +66,11 @@ func _physics_process(delta: float) -> void:
 func pick_target() -> Node3D:
 	var best: Node3D = null
 	var best_score := -INF
-	var live: Array = []
 	for troop in enemies_in_range:
-		if not Teams.is_enemy(troop, Teams.TROOPS, _side): continue
-		live.append(troop)
-		if troop.health.is_dead() or not troop.is_on_lane(): continue
 		var score: float = match_model.target_score(_last_data, troop)
 		if score > best_score:
 			best_score = score
 			best = troop
-	enemies_in_range = live
 	return best
 
 func _fire(target: Node3D) -> void:
@@ -96,7 +81,7 @@ func _fire(target: Node3D) -> void:
 
 func _on_range_entered(area: Area3D) -> void:
 	var troop := area.get_parent()
-	if Teams.is_enemy(troop, Teams.TROOPS, _side) and not enemies_in_range.has(troop):
+	if troop.is_in_group(Rules.TEAM_GROUPS[1 - _side]):
 		enemies_in_range.append(troop)
 
 func _on_range_exited(area: Area3D) -> void:
@@ -112,10 +97,7 @@ func sync(data: Dictionary) -> void:
 		_kind = kind
 		_side = side
 		_level = level
-		Teams.join(self, Teams.TOWERS, side)
 		var stats: Dictionary = Rules.tower_stats(kind, level)
-		# Each kind and level has its own range sphere in tower.tscn (radius =
-		# that kind's range in duel_rules.gd + 0.7 per level); only this one is on.
 		for shape in range_area.get_children():
 			shape.set_deferred("disabled", shape.name != "%s_%d" % [kind, level])
 		modifiers = ModifierFactory.for_tower(stats)
@@ -132,8 +114,7 @@ func set_selected(value: bool) -> void:
 	if not _last_data.is_empty():
 		sync(_last_data)
 
-## Shows this kind's model from tower.tscn, faces it toward the enemy, tints
-## its band with the team colour and shows one pip per level.
+## Shows this kind's model, faces it toward the enemy and tints its band.
 func _show_model() -> void:
 	for child in models.get_children(): child.visible = child.name == _kind
 	var shown: Node3D = models.get_node(_kind)
