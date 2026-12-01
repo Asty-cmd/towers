@@ -127,7 +127,7 @@ func troop_counts(side: int) -> int:
 
 func upgrade_tower(side: int, id: int) -> bool:
 	var tower := get_tower(id)
-	if phase == "ended" or tower.is_empty() or tower.side != side or tower.level >= 3: return _fail("Select one of your towers below level 3.")
+	if phase == "ended" or tower.is_empty() or tower.side != side or tower.level >= Rules.MAX_LEVEL: return _fail("Select one of your towers below level 3.")
 	var cost: int = Rules.upgrade_cost(tower.kind, tower.level)
 	if not _pay(side, cost): return false
 	tower.level += 1
@@ -141,7 +141,7 @@ func upgrade_tower(side: int, id: int) -> bool:
 func sell_tower(side: int, id: int) -> bool:
 	var tower := get_tower(id)
 	if phase == "ended" or tower.is_empty() or tower.side != side: return _fail("Select one of your own towers.")
-	players[side].money += floor(tower.invested * 0.7)
+	players[side].money += Rules.sell_value(tower.invested)
 	towers.erase(tower)
 	_event({"type": "sell", "to": tower.position, "side": side})
 	return true
@@ -152,7 +152,7 @@ func cycle_target(side: int, id: int) -> void:
 	tower.target = Rules.TARGETS[(Rules.TARGETS.find(tower.target) + 1) % Rules.TARGETS.size()]
 
 func buy_research(side: int, kind: String) -> bool:
-	if side not in [0,1] or phase == "ended" or not Rules.RESEARCH.has(kind) or research[side][kind] >= 3: return _fail("Research is already at its maximum level.")
+	if side not in [0,1] or phase == "ended" or not Rules.RESEARCH.has(kind) or research[side][kind] >= Rules.MAX_LEVEL: return _fail("Research is already at its maximum level.")
 	var cost: int = Rules.research_cost(kind, research[side][kind])
 	if not _pay(side, cost): return false
 	research[side][kind] += 1
@@ -215,7 +215,7 @@ func _spawn(side: int, kind: String) -> bool:
 	_id += 1
 	var troop: Node3D = TroopScene.instantiate()
 	troop_parent.add_child(troop)
-	troop.setup(lane, _id, side, kind, 1.0 + research[side].army * 0.15)
+	troop.setup(lane, _id, side, kind, Rules.army_multiplier(research[side].army))
 	troop.health.damaged.connect(_on_troop_damaged)
 	troop.health.died.connect(_on_troop_died.bind(troop))
 	troop.attacked.connect(_on_troop_attacked)

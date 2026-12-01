@@ -5,6 +5,7 @@ const Rules = preload("res://game/duel_rules.gd")
 const TowerScene = preload("res://scenes/tower/tower.tscn")
 const Effects = preload("res://game/battle_effects.gd")
 const Hud = preload("res://scenes/ui/hud/duel_hud.gd")
+const HudState = preload("res://scenes/ui/hud/hud_state.gd")
 const DuelSounds = preload("res://scenes/audio/duel_sounds.gd")
 
 var match_model: RefCounted
@@ -31,6 +32,7 @@ var grid: Node3D
 var effects: Node3D
 ## Parent for tower projectiles in flight; cleared when a match restarts.
 var projectiles: Node3D
+var hud_state := HudState.new()
 @onready var hud: Hud = $CanvasLayer/HUD
 @onready var sounds: DuelSounds = $DuelSounds
 @onready var camera: Camera3D = $Camera3D
@@ -42,6 +44,7 @@ func _ready() -> void:
 	_load_profile()
 	_setup_arena()
 	hud.action.connect(_action)
+	hud.bind(hud_state)
 	match_model = Match.new(board, difficulty)
 	match_model.troop_parent = self
 	_update_hud()
@@ -426,7 +429,32 @@ func _update_hud() -> void:
 	var own_towers := 0
 	for tower in match_model.towers:
 		if tower.side == 0: own_towers += 1
-	hud.update_state({"money": player.money, "ai_money": enemy.money, "health": player.health, "max_health": player.max_health, "enemy_health": enemy.health, "enemy_max_health": enemy.max_health, "income": player.income, "phase": match_model.phase, "sudden_death": match_model.is_sudden_death(), "prep_remaining": match_model.prep_remaining, "elapsed": match_model.elapsed, "units": match_model.troop_counts(0), "ai_units": match_model.troop_counts(1), "towers": own_towers, "ai_towers": match_model.towers.size() - own_towers, "selected": _entity_info(match_model.get_tower(selected), "tower"), "inspected": _find_inspected_target(), "building": tower_kind if placing_tower else "", "tower_kind": tower_kind, "troop_kind": troop_kind, "paused": paused, "speed": speed, "difficulty": difficulty, "stats": profile, "winner": match_model.winner, "research": match_model.research[0], "ai_status": match_model.get("ai_status"), "sound": sounds.enabled})
+	hud_state.money = player.money
+	hud_state.income = player.income
+	hud_state.health = player.health
+	hud_state.max_health = player.max_health
+	hud_state.enemy_health = enemy.health
+	hud_state.enemy_max_health = enemy.max_health
+	hud_state.phase = match_model.phase
+	hud_state.sudden_death = match_model.is_sudden_death()
+	hud_state.paused = paused
+	hud_state.prep_remaining = match_model.prep_remaining
+	hud_state.elapsed = match_model.elapsed
+	hud_state.difficulty = difficulty
+	hud_state.speed = speed
+	hud_state.units = match_model.troop_counts(0)
+	hud_state.ai_units = match_model.troop_counts(1)
+	hud_state.towers = own_towers
+	hud_state.ai_towers = match_model.towers.size() - own_towers
+	hud_state.tower_kind = tower_kind
+	hud_state.troop_kind = troop_kind
+	hud_state.building = tower_kind if placing_tower else ""
+	hud_state.selected = _entity_info(match_model.get_tower(selected), "tower")
+	hud_state.inspected = _find_inspected_target()
+	hud_state.research = match_model.research[0]
+	hud_state.elo = profile.elo
+	hud_state.sound = sounds.enabled
+	hud_state.changed.emit()
 
 func _finish_match() -> void:
 	if result_saved: return
@@ -445,7 +473,7 @@ func _finish_match() -> void:
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file: file.store_string(JSON.stringify(profile))
 	sounds.play(^"MatchEnd")
-	hud.show_result(result, {"elapsed": match_model.elapsed, "health": match_model.players[0].health, "enemy_health": match_model.players[1].health, "kills": match_model.players[0].kills, "deployed": match_model.players[0].sent, "elo": profile.elo, "stats": profile})
+	hud.show_result(result, match_model.elapsed, match_model.players[0].kills, match_model.players[0].sent, profile.elo)
 	_update_hud()
 
 func _load_profile() -> void:
