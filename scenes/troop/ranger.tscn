@@ -1,0 +1,57 @@
+[gd_scene format=3 uid="uid://nxb2y7666b60"]
+
+[ext_resource type="Script" uid="uid://bbwcbp5nkamwc" path="res://scenes/troop/troop.gd" id="1_vi1hw"]
+[ext_resource type="Script" path="res://scenes/components/health_component.gd" id="2_health"]
+[ext_resource type="Script" path="res://scenes/components/health_bar_3d.gd" id="3_bar"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_iu7ir"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_vi1hw"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lxxu1"]
+albedo_color = Color(0.21568628, 0.21568628, 0.21568628, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_3myd2"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_glcjd"]
+albedo_color = Color(0.16078432, 0.16078432, 0.16078432, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_l7q4g"]
+
+[node name="Ranger" type="CharacterBody3D" unique_id=1904622293]
+collision_layer = 0
+collision_mask = 0
+script = ExtResource("1_vi1hw")
+
+[node name="Color" type="MeshInstance3D" parent="." unique_id=433154968]
+transform = Transform3D(0.825, 0, 0, 0, 0.15, 0, 0, 0, 0.825, 0, 0.42, 0)
+mesh = SubResource("BoxMesh_iu7ir")
+
+[node name="Box" type="MeshInstance3D" parent="." unique_id=153017839]
+transform = Transform3D(0.75, 0, 0, 0, 0.12, 0, 0, 0, 0.15, 0.50987595, 0.05, 0)
+mesh = SubResource("BoxMesh_vi1hw")
+surface_material_override/0 = SubResource("StandardMaterial3D_lxxu1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=812683234]
+transform = Transform3D(0.8, 0, 0, 0, 1.1, 0, 0, 0, 0.8, 0, 0.05, 0)
+mesh = SubResource("BoxMesh_3myd2")
+surface_material_override/0 = SubResource("StandardMaterial3D_glcjd")
+
+[node name="Hitbox" type="Area3D" parent="." unique_id=1467431461]
+collision_layer = 2
+collision_mask = 0
+monitoring = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hitbox" unique_id=737492330]
+transform = Transform3D(0.8, 0, 0, 0, 1.1, 0, 0, 0, 0.8, 0, 0.05, 0)
+shape = SubResource("BoxShape3D_l7q4g")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_health")
+
+[node name="HealthBar" type="Node3D" parent="." node_paths=PackedStringArray("health")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0)
+script = ExtResource("3_bar")
+health = NodePath("../Health")
+size = Vector2(0.95, 0.1)
+fill_color = Color(0.61960787, 0.6901961, 0.5764706, 1)

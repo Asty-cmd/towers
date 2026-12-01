@@ -4,7 +4,12 @@
 [ext_resource type="Script" path="res://scenes/components/health_component.gd" id="2_health"]
 [ext_resource type="Script" path="res://scenes/components/health_bar_3d.gd" id="3_bar"]
 
+[sub_resource type="BoxMesh" id="BoxMesh_ia583"]
+
 [sub_resource type="BoxMesh" id="BoxMesh_5s7t1"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1am8u"]
+albedo_color = Color(0.16078432, 0.16078432, 0.16078432, 1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
 resource_local_to_scene = true
@@ -14,8 +19,13 @@ collision_layer = 0
 collision_mask = 0
 script = ExtResource("1_44abo")
 
+[node name="Color" type="MeshInstance3D" parent="." unique_id=1750717545]
+transform = Transform3D(1.025, 0, 0, 0, 0.15, 0, 0, 0, 1.025, 0, 0.32, 0)
+mesh = SubResource("BoxMesh_ia583")
+
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1039938196]
 mesh = SubResource("BoxMesh_5s7t1")
+surface_material_override/0 = SubResource("StandardMaterial3D_1am8u")
 
 [node name="Hitbox" type="Area3D" parent="." unique_id=1418820577]
 collision_layer = 2
@@ -29,6 +39,7 @@ shape = SubResource("BoxShape3D_hitbox")
 script = ExtResource("2_health")
 
 [node name="HealthBar" type="Node3D" parent="." node_paths=PackedStringArray("health")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, 0)
 script = ExtResource("3_bar")
 health = NodePath("../Health")
 size = Vector2(0.95, 0.1)
