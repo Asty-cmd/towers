@@ -1,10 +1,15 @@
 extends SceneTree
 const Match = preload("res://game/duel_match.gd")
 const Rules = preload("res://game/duel_rules.gd")
+const BoardScene = preload("res://levels/duel_01.tscn")
+## The painted level every model test plays on (injected into each Match).
+var board: Node
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	board = BoardScene.instantiate()
+	root.add_child(board)
 	var m = fresh()
 	check(m.players[0] == m.players[1], "both sides have identical initial resources")
 	check(m.phase == "prep" and m.prep_remaining == 25.0, "25 second preparation")
@@ -131,7 +136,9 @@ func _initialize() -> void:
 	_replacement_test()
 	print("\n=== SUDDEN DEATH TESTS ===")
 	_sudden_death_test()
-	
+	print("\n=== BOARD TESTS ===")
+	_board_tests()
+
 	print("\n========== DUEL RULES TEST SUMMARY ==========")
 	print("Total checks: ", checks)
 	print("Passed: ", checks - failures)
@@ -455,3 +462,69 @@ func print_test_summary(test_name: String, start_checks: int, start_failures: in
 	var total := checks - start_checks
 	var failed := failures - start_failures
 	print("%s: %d/%d passed | %d failed" % [test_name, total - failed, total, failed])
+
+# --- Board (level/board.gd) -------------------------------------------------
+# Black-box: equivalence classes of cells (own pad / enemy pad / lane / ground /
+# off the map) and the boundaries between them, plus a regression check that
+# the painted level allows exactly the cells the old hard-coded rule did.
+
+func _old_build_owner(cell: Vector2i) -> int:
+	if absi(cell.x) > 7 or absi(cell.y) > 3 or cell.y == 0 or cell.x == 0: return -1
+	return 0 if cell.x < 0 else 1
+
+func _board_tests() -> void:
+	var start_checks := checks
+	var start_failures := failures
+	var cases := {
+		Vector2i(-3, 1): 0, Vector2i(3, -2): 1, # own / enemy pad
+		Vector2i(-3, 0): -1, Vector2i(0, 2): -1, # lane / centre ground
+		Vector2i(-9, 2): -1, Vector2i(-20, 0): -1, # border ground / off the map
+		Vector2i(-1, 1): 0, Vector2i(0, 1): -1, Vector2i(1, 1): 1, # centre boundary
+		Vector2i(-7, 3): 0, Vector2i(-8, 3): -1, Vector2i(-7, 4): -1, # outer boundaries
+		Vector2i(-7, -3): 0, Vector2i(-7, -4): -1, Vector2i(-2, 1): 0, Vector2i(-2, -1): 0,
+	}
+	for cell in cases:
+		check(board.pad_owner(cell) == cases[cell], "pad owner of %s is %d" % [cell, cases[cell]])
+	var same := true
+	for x in range(-11, 12):
+		for y in range(-6, 7):
+			same = same and board.pad_owner(Vector2i(x, y)) == _old_build_owner(Vector2i(x, y))
+	check(same, "painted pads match the old hard-coded build rule cell for cell")
+	var pads: Array[Vector2i] = board.pad_cells(1)
+	check(board.pad_cells(0).size() == 42 and pads.size() == 42, "each side has 42 pads")
+	var sorted := true
+	for i in range(1, pads.size()):
+		sorted = sorted and (pads[i - 1].x < pads[i].x or (pads[i - 1].x == pads[i].x and pads[i - 1].y < pads[i].y))
+	check(sorted and pads[0] == Vector2i(1, -3), "AI pads come sorted by x then z")
+	var round_trip := true
+	for cell in board.pad_cells(0) + pads + board.lane(0):
+		round_trip = round_trip and board.world_to_cell(board.cell_to_world(cell)) == cell
+	check(round_trip, "cell -> world -> cell round-trips for every used cell")
+	check(board.cell_to_world(Vector2i(-3, 1)) == Vector3(-6, 0, 2), "cells keep the original 2-unit spacing")
+	check(board.world_to_cell(Vector3(-1.0, 0, 0)) == Vector2i(0, 0) and board.world_to_cell(Vector3(-1.001, 0, 0)) == Vector2i(-1, 0), "cell borders sit halfway between centres")
+	check(board.world_to_cell(Vector3(0.999, 5, 0.999)) == Vector2i(0, 0) and board.world_to_cell(Vector3(1.0, 0, 1.0)) == Vector2i(1, 1), "height is ignored and the upper border belongs to the next cell")
+	var lane: Array[Vector2i] = board.lane(0)
+	check(lane.front() == board.base_cells[0] and lane.back() == board.base_cells[1], "lane runs from own base to enemy base")
+	var connected := true
+	for i in range(1, lane.size()):
+		var step := lane[i] - lane[i - 1]
+		connected = connected and absi(step.x) + absi(step.y) == 1
+		if i < lane.size() - 1: connected = connected and board.is_lane(lane[i])
+	check(connected, "lane is a connected path of lane tiles")
+	var reversed := lane.duplicate()
+	reversed.reverse()
+	check(board.lane(1) == reversed, "the AI walks the same lane in reverse")
+	check(board.base_position(0) == Vector3(-18, 0, 0) and board.base_position(1) == Vector3(18, 0, 0), "bases stand where the scene's bases are")
+	check(board.spawn_location(0) == Vector3(-16, 0, 0) and board.spawn_location(1) == Vector3(16, 0, 0), "troops still appear one cell out from their base")
+	check(board.spawn_location(0, 0.9) == Vector3(-16, 0, 0.9) and board.spawn_location(1, 0.9) == Vector3(16, 0, -0.9), "formation offsets are sideways to the walking direction")
+	var forward := true
+	var previous := -INF
+	for x in range(-16, 17):
+		var here: Vector3 = Vector3(x, 0.5, 0.9)
+		var along: float = board.distance_along(0, here)
+		forward = forward and along > previous and board.distance_along(0, board.next_location(0, here, 0.9)) > along
+		previous = along
+	check(forward, "distance along the lane grows and next_location always leads forward")
+	check(is_equal_approx(board.distance_along(0, Vector3(-16, 0, 0)), 2.0) and is_equal_approx(board.distance_along(1, Vector3(-16, 0, 0)), 34.0), "distance along is measured from each side's own base")
+	check(board.next_location(0, board.base_position(1)) == board.base_position(1), "at the enemy base the next location is the base itself")
+	print_test_summary("BOARD", start_checks, start_failures)
